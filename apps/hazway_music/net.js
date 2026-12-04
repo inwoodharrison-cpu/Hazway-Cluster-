@@ -24,21 +24,41 @@ function readLease(dataDir) {
     return null;
 }
 
-/** A lookup for http(s).request that asks the lease's DNS servers (IPv4). null: use the system's. */
+/**
+ * Connections are kept open between requests (a phone hotspot's round trips are slow, and a new HTTPS connection
+ * costs three or four of them), and names are remembered for 5 minutes.
+ */
+const AGENTS = { https: new https.Agent({ keepAlive: true, keepAliveMsecs: 20000, maxSockets: 4 }), http: new http.Agent({ keepAlive: true, keepAliveMsecs: 20000, maxSockets: 4 }) };
+const DNS_TTL_MS = 5 * 60 * 1000;
+let resolverFor = { key: null, lookup: null };
+
+/** A lookup for http(s).request that asks the lease's DNS servers (IPv4), with a small cache. null: use the system's. */
 function lookupFor(lease) {
     const servers = lease && Array.isArray(lease.dns) ? lease.dns.filter((s) => typeof s === 'string' && s) : [];
     if (!servers.length) return null;
+    const key = servers.join(',');
+    if (resolverFor.key === key) return resolverFor.lookup;
     const r = new dns.Resolver();
     try { r.setServers(servers); } catch (e) { return null; }
-    return function (host, opts, cb) {
+    const cache = {};
+    const lookup = function (host, opts, cb) {
         if (typeof opts === 'function') { cb = opts; opts = {}; }
         if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) return opts && opts.all ? cb(null, [{ address: host, family: 4 }]) : cb(null, host, 4);
+        const done = (a) => (opts && opts.all ? cb(null, a.map((x) => ({ address: x, family: 4 }))) : cb(null, a[0], 4));
+        const hit = cache[host];
+        if (hit && Date.now() - hit.at < DNS_TTL_MS) return done(hit.a);
         r.resolve4(host, (e, a) => {
             if (e || !a || !a.length) return cb(e || new Error('name not resolved: ' + host));
-            if (opts && opts.all) return cb(null, a.map((x) => ({ address: x, family: 4 })));
-            cb(null, a[0], 4);
+            cache[host] = { a, at: Date.now() };
+            done(a);
         });
     };
+    resolverFor = { key, lookup };
+    // a new lease (another network): connections made over the old one are dropped
+    Object.keys(AGENTS).forEach((k) => { try { AGENTS[k].destroy(); } catch (e) { /* none */ } });
+    AGENTS.https = new https.Agent({ keepAlive: true, keepAliveMsecs: 20000, maxSockets: 4 });
+    AGENTS.http = new http.Agent({ keepAlive: true, keepAliveMsecs: 20000, maxSockets: 4 });
+    return lookup;
 }
 
 function once(url, o, secure) {
@@ -55,6 +75,7 @@ function once(url, o, secure) {
         else if (o.method && o.method !== 'GET') headers['Content-Length'] = 0;
         const opt = { hostname: u.hostname, port: u.port || undefined, path: u.pathname + u.search, method: o.method || 'GET', headers };
         if (o.lookup) opt.lookup = o.lookup;
+        opt.agent = secure ? AGENTS.https : AGENTS.http;
         if (secure) opt.servername = u.hostname;
         const max = o.maxBytes || 2 * 1024 * 1024;
         const req = lib.request(opt, (res) => {

@@ -94,10 +94,12 @@ class App {
         if (this.aheadAt && Date.now() - this.aheadAt < 6 * 3600 * 1000) return;
         this.aheadAt = Date.now();
         try {
-            const lists = this.spotify.playlists.slice(0, 30);
-            for (let i = 0; i < lists.length; i++) {
-                const songs = await this.spotify.playlistSongs(lists[i].uri, 300);
-                this.lyrics.prefetch(songs);
+            // the owner's own playlists first (Spotify only lets this app read those); one refusing doesn't stop the rest
+            const mine = this.spotify.t.name || '';
+            const lists = this.spotify.playlists.slice().sort((x, y) => (y.owner === mine) - (x.owner === mine)).slice(0, 12);
+            for (let i = 0; i < lists.length && this.lyrics.aheadLeft() < 400; i++) {
+                try { this.lyrics.prefetch(await this.spotify.playlistSongs(lists[i].uri, 100)); }
+                catch (e) { if (e.offline) throw e; this.log.info('lyrics ahead: ' + lists[i].name + ': ' + (e.message || e)); }
             }
             this.log.info('lyrics ahead: ' + this.lyrics.aheadLeft() + ' songs to fetch');
         } catch (e) { this.log.info('lyrics ahead: ' + (e.message || e)); }

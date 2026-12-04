@@ -22,8 +22,8 @@ const net = require('./net');
 
 const API = 'https://lrclib.net/api/';
 const NETEASE = 'https://music.163.com/api/';
-const CACHE_VERSION = 3;            // older records are asked again once: word timings came in with 3
-const SYNC_TOLERANCE = 4;           // seconds: timed lyrics from a version longer or shorter than this are not used
+const CACHE_VERSION = 4;            // older records are asked again once: 4 matches strictly (3 let near-misses in)
+const SYNC_TOLERANCE = 3;           // seconds: timed lyrics from a version longer or shorter than this are not used
 const NOT_FOUND_RETRY_MS = 24 * 3600 * 1000;
 const OFFLINE_RETRY_MS = 15000;
 const CACHE_MAX = 3000;             // songs kept on the car (a few KB each): playlists' lyrics fetched ahead fit
@@ -83,24 +83,35 @@ function norm(v) {
     try { t = t.normalize('NFD'); } catch (e) { /* no ICU */ }
     return t.replace(/[\u0300-\u036f]/g, '').replace(/&/g, 'and').replace(/[^a-z0-9\u00c0-\uffff]+/g, '');
 }
-/** The same song title? Equal once cleaned, or one wholly inside the other (a subtitle one service leaves off). */
+/** The title's core: what comes before a subtitle ("Song (Something)", "Song - Something", "Song: Something"). */
+function coreTitle(t) { return String(baseTitle(t)).split(/\s+[-–—]\s+|\s*[([]|:\s/)[0].trim(); }
+/**
+ * The same song title? Equal once cleaned, or the same core with a subtitle one service leaves off. Not merely one
+ * inside the other: "Stay" is not "Stay With Me", "Home" is not "Homecoming".
+ */
 function sameTitle(a, b) {
     const x = norm(baseTitle(a)), y = norm(baseTitle(b));
     if (!x || !y) return false;
-    return x === y || (Math.min(x.length, y.length) >= 4 && (x.indexOf(y) >= 0 || y.indexOf(x) >= 0));
+    if (x === y) return true;
+    const cx = norm(coreTitle(a)), cy = norm(coreTitle(b));
+    return cx.length >= 3 && cx === cy;
 }
 /** Does any of the candidate's artists match any of ours? (a list as text, or names) */
 function sameArtist(ours, theirs) {
     const split = (a) => (Array.isArray(a) ? a : String(a || '').split(/\s+[-–—•·|]\s+/)[0].split(/\s*(?:,|&|;| x | feat\.? | ft\.? | and | with )\s*/i)).map(norm).filter(Boolean);
     const A = split(ours), B = split(theirs);
     if (!A.length || !B.length) return !A.length;          // we know no artist: the title decides
-    return A.some((x) => B.some((y) => x === y || (Math.min(x.length, y.length) >= 4 && (x.indexOf(y) >= 0 || y.indexOf(x) >= 0))));
+    const bare = (n) => n.replace(/^the(?=.{3})/, '');      // "The Weeknd" = "Weeknd"
+    return A.some((x) => B.some((y) => x === y || bare(x) === bare(y)));
 }
 /** NetEase's timed lyrics begin with credit lines ("作词 : ...", "Producer : ..."): taken off. */
 function dropCredits(lrc) {
+    let lyric = 0;                     // credits come first: after a few real lines, a "Name: text" line is a lyric
     return String(lrc || '').split(/\r?\n/).filter((row) => {
         const text = row.replace(/^(\[[^\]]*\])+/, '').trim();
-        return !/^[^:：]{1,24}\s*[:：]\s*\S/.test(text) || /^\d/.test(text);
+        const credit = lyric < 3 && /^[^:：]{1,24}\s*[:：]\s*\S/.test(text) && !/^\d/.test(text);
+        if (!credit && text) lyric++;
+        return !credit;
     }).join('\n');
 }
 function hasStamps(lrc) { return /\[\d{1,3}:\d{1,2}/.test(String(lrc || '')); }
@@ -130,6 +141,7 @@ class Lyrics {
      */
     prefetch(songs) {
         this.ahead = this.ahead || [];
+        if (this.ahead.length > 400) return;          // enough queued (the car's data plan)
         const seen = new Set(this.ahead.map((x) => x.key));
         (songs || []).forEach((x) => {
             if (!x || !x.title) return;
@@ -146,21 +158,17 @@ class Lyrics {
         this.aheadTimer = null;
         if (!this.ahead || !this.ahead.length) return;
         const later = (ms) => { this.aheadTimer = setTimeout(() => this._ahead(), ms); };
-        if (this.busy || Date.now() < this.waitUntil || (this.want_ && this.state.status === 'loading')) return later(2000);
+        // only while the song playing has its lyrics (never in its way), and one light request at a time
+        if (this.busy || Date.now() < this.waitUntil || (this.want_ && this.state.status === 'loading')) return later(3000);
         const w = this.ahead.shift();
-        this.busy = true;
         try {
-            const rec = await this._fetch(w);
-            rec.v = CACHE_VERSION;
-            this._write(w.key, rec);
+            const rec = await this._lrclib(w, true);
+            if (rec) { rec.v = CACHE_VERSION; if (!this._read(w.key)) this._write(w.key, rec); }
         } catch (e) {
             if (e.retryAfter) this.waitUntil = Date.now() + e.retryAfter * 1000;
             if (e.offline || e.retryAfter) this.ahead.unshift(w);       // tried again later
         }
-        this.busy = false;
-        this.waitUntil = Math.max(this.waitUntil, Date.now() + 400);
-        if (this.want_ && this.state.status === 'loading') this._next();
-        later(2500);                                                     // gently: about 20 songs a minute
+        later(4000);                                                     // gently: about 15 songs a minute
     }
     aheadLeft() { return this.ahead ? this.ahead.length : 0; }
 
@@ -197,7 +205,12 @@ class Lyrics {
         this.busy = true;
         let rec = null;
         try {
-            rec = await this._fetch(w);
+            rec = await this._fetch(w, (better) => {
+                // NetEase's word timing came in after LRCLIB's lines were shown: swapped in, if it's still this song
+                better.v = CACHE_VERSION;
+                this._write(w.key, better);
+                if (this.want_ && this.want_.key === w.key) this._set(this._state(w.key, better));
+            });
         } catch (e) {
             if (e.retryAfter) this.waitUntil = Date.now() + e.retryAfter * 1000 + Math.random() * 1000;
             if (this.want_ === w) {
@@ -224,14 +237,21 @@ class Lyrics {
     }
 
     /**
-     * Both sources, the best kept: NetEase's word-timed lyrics (same song, same length) first, as they time every word;
-     * else LRCLIB's timed lines; else NetEase's timed lines; else plain text from either.
+     * Both sources at once (not one after the other: NetEase's servers are far away). LRCLIB's exact match (the
+     * same title, artist and length) is shown as soon as it is in; NetEase's word-timed lyrics replace it later
+     * (upgrade(rec)) only for the same song within 2 s. Without an exact match: NetEase's word timing, else LRCLIB's
+     * timed lines, else NetEase's, else plain text from either.
      */
-    async _fetch(w) {
-        let lr = null, ne = null;
-        try { lr = await this._lrclib(w); } catch (e) { if (e.offline) throw e; this.log.info('lyrics: LRCLIB ' + (e.message || e)); }
+    async _fetch(w, upgrade) {
+        const quiet = (name) => (e) => { if (e.offline) throw e; this.log.info('lyrics: ' + name + ' ' + (e.message || e)); return null; };
+        const neP = this._netease(w).catch(quiet('NetEase'));
+        const lr = await this._lrclib(w).catch(quiet('LRCLIB'));
         if (lr && lr.status === 'instrumental') return lr;
-        try { ne = await this._netease(w); } catch (e) { if (e.offline) throw e; this.log.info('lyrics: NetEase ' + (e.message || e)); }
+        if (lr && lr.status === 'synced' && lr.exact) {
+            if (upgrade) neP.then((ne) => { if (ne && ne.yrc && ne.close) upgrade(ne); }).catch(() => {});
+            return lr;
+        }
+        const ne = await neP;
         if (ne && ne.status === 'synced' && ne.yrc) return ne;
         if (lr && lr.status === 'synced') return lr;
         if (ne && ne.status === 'synced') return ne;
@@ -241,35 +261,40 @@ class Lyrics {
         return { status: 'notfound', at: Date.now() };
     }
 
-    async _lrclib(w) {
+    async _lrclib(w, light) {
         const q = (o) => Object.keys(o).filter((k) => o[k]).map((k) => k + '=' + encodeURIComponent(o[k])).join('&');
         const near = (x) => (w.dur && x.duration ? Math.abs(x.duration - w.dur) : 0);
-        // 1. exact: title, artist, album and the length (LRCLIB matches it within 2 s)
-        let hit = null;
-        if (w.dur) {
-            const r = await this._get(API + 'get?' + q({ track_name: w.title, artist_name: w.artist, album_name: w.album, duration: w.dur }));
-            if (r.status === 200 && r.json && (r.json.syncedLyrics || r.json.plainLyrics || r.json.instrumental)) hit = r.json;
-        }
-        // 2. search: by title and first artist, then as free text; only the same song, the closest length, timed first
-        if (!hit || !hit.syncedLyrics) {
-            const tries = [
-                q({ track_name: baseTitle(w.title), artist_name: firstArtist(w.artist) }),
-                q({ q: (firstArtist(w.artist) + ' ' + baseTitle(w.title)).trim() }),
-            ];
-            let list = [];
-            for (let i = 0; i < tries.length; i++) {
-                const r = await this._get(API + 'search?' + tries[i]);
-                const got = r.status === 200 && Array.isArray(r.json) ? r.json : [];
-                list = list.concat(got.filter((x) => sameTitle(w.title, x.trackName || x.name) && sameArtist(w.artist, x.artistName)));
-                if (list.some((x) => x.syncedLyrics && (!w.dur || !x.duration || near(x) <= SYNC_TOLERANCE))) break;
-            }
-            const timed = list.filter((x) => x.syncedLyrics && (!w.dur || !x.duration || near(x) <= SYNC_TOLERANCE)).sort((a, b) => near(a) - near(b));
-            const any = list.filter((x) => x.plainLyrics || x.instrumental).sort((a, b) => near(a) - near(b));
-            hit = timed[0] || hit || any[0] || null;
-        }
+        const okTimed = (x) => x.syncedLyrics && (!w.dur || !x.duration || near(x) <= SYNC_TOLERANCE);
+        const search = async (query) => {
+            const r = await this._get(API + 'search?' + query);
+            const got = r.status === 200 && Array.isArray(r.json) ? r.json : [];
+            return got.filter((x) => sameTitle(w.title, x.trackName || x.name) && sameArtist(w.artist, x.artistName));
+        };
+        // 1. exact (title, artist, album and the length: LRCLIB matches it within 2 s) and 2. the search by title and
+        //    first artist, sent together: the exact answer wins, the search's is there without a second wait
+        const exactP = w.dur
+            ? this._get(API + 'get?' + q({ track_name: w.title, artist_name: w.artist, album_name: w.album, duration: w.dur }))
+                .then((r) => (r.status === 200 && r.json && (r.json.syncedLyrics || r.json.plainLyrics || r.json.instrumental) ? r.json : null))
+            : Promise.resolve(null);
+        const searchP = light ? Promise.resolve([]) : search(q({ track_name: baseTitle(w.title), artist_name: firstArtist(w.artist) })).catch((e) => {
+            if (e.offline || e.retryAfter) throw e;
+            return [];
+        });
+        const exactHit = await exactP;
+        if (exactHit && (exactHit.syncedLyrics || exactHit.instrumental)) return this._lrRec(exactHit, true);
+        if (light) return exactHit ? this._lrRec(exactHit, true) : null;
+        let list = await searchP;
+        // 3. free text, only when the first search found no timed lyrics for this song
+        if (!list.some(okTimed)) list = list.concat(await search(q({ q: (firstArtist(w.artist) + ' ' + baseTitle(w.title)).trim() })).catch(() => []));
+        const timed = list.filter(okTimed).sort((a, b) => near(a) - near(b));
+        if (timed[0]) return this._lrRec(timed[0], false);
+        const any = list.filter((x) => x.plainLyrics || x.instrumental).sort((a, b) => near(a) - near(b));
+        return this._lrRec(exactHit || any[0] || null, !!exactHit);
+    }
+    _lrRec(hit, exact) {
         if (!hit) return null;
         if (hit.instrumental) return { status: 'instrumental', at: Date.now(), source: 'LRCLIB' };
-        if (hit.syncedLyrics) return { status: 'synced', synced: hit.syncedLyrics, plain: hit.plainLyrics || '', at: Date.now(), id: hit.id, source: 'LRCLIB' };
+        if (hit.syncedLyrics) return { status: 'synced', synced: hit.syncedLyrics, plain: hit.plainLyrics || '', at: Date.now(), id: hit.id, source: 'LRCLIB', exact };
         if (hit.plainLyrics) return { status: 'plain', plain: hit.plainLyrics, at: Date.now(), id: hit.id, source: 'LRCLIB' };
         return null;
     }
@@ -296,7 +321,7 @@ class Lyrics {
             const lines = parseLrc(lrc).filter((x) => x.text);
             if (!lines.length) continue;
             const yrc = j.yrc && j.yrc.lyric && parseYrc(j.yrc.lyric).length >= Math.max(3, lines.length * 0.6) ? j.yrc.lyric : '';
-            if (timedOk && hasStamps(lrc)) return { status: 'synced', synced: lrc, yrc, plain: lines.map((x) => x.text).join('\n'), at: Date.now(), id: s.id, source: 'NetEase' };
+            if (timedOk && hasStamps(lrc)) return { status: 'synced', synced: lrc, yrc, plain: lines.map((x) => x.text).join('\n'), at: Date.now(), id: s.id, source: 'NetEase', close: !!(w.dur && s.duration && near(s) <= 2) };
             return { status: 'plain', plain: lines.map((x) => x.text).join('\n'), at: Date.now(), id: s.id, source: 'NetEase' };
         }
         return null;
@@ -316,4 +341,4 @@ class Lyrics {
     }
 }
 
-module.exports = { Lyrics, parseLrc, parseYrc, baseTitle, firstArtist, keyOf, norm, sameTitle, sameArtist, dropCredits };
+module.exports = { Lyrics, parseLrc, parseYrc, baseTitle, coreTitle, firstArtist, keyOf, norm, sameTitle, sameArtist, dropCredits };

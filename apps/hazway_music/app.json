@@ -2,7 +2,7 @@
   "id": "hazway_music",
   "title": "Hazway Music",
   "description": "Hazway Music: what plays (Spotify through CarPlay, or the car's own sources) with its lyrics timed to the song, and with your Spotify linked: album art, play, pause and skip, and your playlists.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "vendor": "custom",
   "loggingId": "HZM1",
   "iconGlyph": "HZM",

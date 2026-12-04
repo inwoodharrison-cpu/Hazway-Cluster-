@@ -57,20 +57,39 @@ class Page {
         this.listPage = 0;
         this.scroll = { idx: -1, from: 0, at: 0 };
         this.toast = null;
+        this.dirty = true; this.lastDraw = 0; this.animUntil = 0; this.slowUntil = 0; this.wakeAt = 0;
     }
     start() {
         this.loop = this.ctx.loop('MAIN', 15, () => this.render());
         this.ctx.settings.onChange(() => this.kick());
         this.render();
     }
-    kick() { if (this.loop && this.loop.kick) this.loop.kick(); }
-    say(text, ms) { this.toast = { text, until: Date.now() + (ms || 3500) }; this.kick(); }
+    kick() { this.dirty = true; if (this.loop && this.loop.kick) this.loop.kick(); }
+    /** The car's renderer draws this screen (GPU), else pictures to the HMI (software: every frame is costly). */
+    gpu() { const d = this.ctx.display; try { return !!(d && d.active && d.active('MAIN')); } catch (e) { return false; } }
+    say(text, ms) { this.toast = { text, until: Date.now() + (ms || 3500) }; this.kick(); this.wake(this.toast.until + 20); }
 
+    /**
+     * Called every screen refresh (up to 60 times a second on the renderer): a new frame only when something changed
+     * or moves (a tap, a new lyric line, a line sliding in, words lighting up, the colour easing), else a few times a
+     * second for the progress bar. Drawing every refresh kept the car's processor busy for nothing.
+     */
     render() {
+        const now = Date.now(), gpu = this.gpu();
+        let gap;
+        if (this.dirty || (this.wakeAt && now >= this.wakeAt)) gap = 0;
+        else if (now < this.animUntil) gap = gpu ? 33 : 160;
+        else if (now < this.slowUntil) gap = gpu ? 90 : 400;
+        else gap = gpu ? 333 : 1000;
+        if (now - this.lastDraw < gap) return null;
+        this.dirty = false; this.lastDraw = now; this.wakeAt = 0;
+        this.light = !gpu;                // software: no glow
         const cv = this.ctx.canvas(W, H);
-        this.draw(cv, Date.now());
+        this.draw(cv, now);
         return this.ctx.ui.image('MAIN_GFX', cv);
     }
+    /** Draw again by then (ms clock), at the latest. */
+    wake(at) { if (at > Date.now() && (!this.wakeAt || at < this.wakeAt)) this.wakeAt = at; }
 
     /** The whole page on cv (a record.js Recorder, or anything with its drawing calls). */
     draw(cv, now) {
@@ -81,7 +100,7 @@ class Page {
         const want = img0 && img0.tint ? img0.tint : [41, 115, 224];
         const was = this.tint || want, k = 0.12;
         this.tint = [0, 1, 2].map((i) => was[i] + (want[i] - was[i]) * k);
-        if (this.tint.some((v, i) => Math.abs(v - want[i]) > 1)) this.kick();
+        if (this.tint.some((v, i) => Math.abs(v - want[i]) > 1)) this.animUntil = now + 120;
         const T = this.tint, shade = (f, al) => [T[0] * f, T[1] * f, T[2] * f, al * 255];
         cv.gradientRect(0, 0, W, bottom + 8, [[0, shade(0.32, 1)], [0.45, shade(0.12, 1)], [1, C.bg]]);
         const sp = a.spotify;
@@ -120,7 +139,7 @@ class Page {
         const ax = 40, ay = 98, as = 266;
         const img = a.art.forSong(np);
         if (img) { cv.image(img.id, ax, ay, as, as); cv.strokeRoundRect(ax, ay, as, as, 6, 1, '#ffffff22'); }
-        else this.disc(cv, ax + as / 2, ay + as / 2, as / 2 - 4, now, np && np.playing);
+        else { this.disc(cv, ax + as / 2, ay + as / 2, as / 2 - 4, now, np && np.playing); if (np && np.playing) this.slowUntil = now + 200; }
         const tx = ax + as + 28, tw = 600 - tx;
         if (!np) {
             cv.text('Nothing playing', tx, ay + 40, 32, C.text, font('bold'));
@@ -222,13 +241,17 @@ class Page {
             const t = (np.position || 0) + (Number(set('lyricsOffset')) || 0);
             this.lyrT = t;
             for (let i = 0; i < lines.length; i++) { if (lines[i].t <= t + LEAD) cur = i; else break; }
+            // the next line on time: drawn then, not at the next idle frame
+            if (np.playing && lines[cur + 1]) this.wake(now + Math.max(0, (lines[cur + 1].t - LEAD - t) * 1000) + 5);
+            if (np.playing && L.words && lines[cur] && lines[cur].words) this.animUntil = now + 150;      // words lighting up
         } else if (st === 'plain') {
-            lines = L.plain.map((x) => ({ text: x }));
-            cur = np.duration ? Math.floor(Math.min(0.999, np.position / np.duration) * lines.length) : 0;
+            // not timed: the lyrics as a page that moves on with the song, every line the same (no guessed "now" line)
+            return this.plainLyrics(cv, now, np, L.plain.filter((x) => x.trim()), L.source || 'LRCLIB');
         } else return msg('Lyrics show here');
         // a smooth step to the new line
         if (cur !== this.scroll.idx) { this.scroll = { idx: cur, from: this.scroll.idx < 0 ? cur : this.scroll.idx, at: now }; }
         const k = Math.min(1, (now - this.scroll.at) / 320), e = 1 - Math.pow(1 - k, 3);
+        if (k < 1) this.animUntil = Math.max(this.animUntil, this.scroll.at + 340);
         const shift = (this.scroll.from - cur) * (1 - e);       // rows still to travel
         const big = set('lyricsSize') === 'large' ? 44 : 38, small = big - 10, rowH = big + 22;
         const midY = 282;
@@ -251,7 +274,7 @@ class Page {
                 rows.forEach((r, j) => {
                     const ty = y0 + j * (big + 4) + big * 0.35, f = font('bold', { align: 'center' });
                     // a soft halo in the cover's colour: the line drawn a few times around itself, faint
-                    [[-3, 0], [3, 0], [0, -3], [0, 3], [-2, -2], [2, 2], [-2, 2], [2, -2]].forEach(([dx, dy]) => cv.text(r, LYR.cx + dx, ty + dy, big, glow, f));
+                    if (!this.light) [[-3, 0], [3, 0], [0, -3], [0, 3]].forEach(([dx, dy]) => cv.text(r, LYR.cx + dx, ty + dy, big, glow, f));
                     cv.text(r, LYR.cx, ty, big, c, f);
                 });
             } else {
@@ -280,6 +303,19 @@ class Page {
      * The line being sung, word by word: words sung so far bright (with the halo), the one being sung filling in, the
      * rest dim. Up to two rows, centred on y.
      */
+    plainLyrics(cv, now, np, lines, src) {
+        if (!lines.length) return;
+        const set = (k) => this.ctx.settings.get(k), size = set('lyricsSize') === 'large' ? 32 : 28, rowH = size + 18, show = 6;
+        const frac = np.duration ? Math.min(1, Math.max(0, np.position / np.duration)) : 0;
+        const first = Math.max(0, Math.min(lines.length - show, Math.round(frac * lines.length) - 2));
+        cv.clip(LYR.x - 20, LYR.top - 4, LYR.w + 40, 460 - LYR.top);
+        for (let i = 0; i < show && first + i < lines.length; i++) {
+            cv.text(fit(cv, plain(lines[first + i]), size, 'label', LYR.w - 40), LYR.cx, LYR.top + 40 + i * rowH, size, '#d6deea', font('label', { align: 'center' }));
+        }
+        cv.noclip();
+        cv.text('Lyrics: ' + src + ' · not timed for this song', LYR.x, 500, 16, C.faint, font('label'));
+    }
+
     wordLine(cv, words, y, size, T) {
         const f = font('bold'), t = this.lyrT || 0, maxW = LYR.w - 40;
         const ws = words.map((w) => ({ w, s: plain(w.text) })).filter((x) => x.s);
@@ -301,7 +337,8 @@ class Page {
             const ty = y0 + j * (size + 4) + size * 0.35;
             row.forEach((it) => {
                 const k = it.w.d > 0 ? Math.max(0, Math.min(1, (t - it.w.t) / it.w.d)) : (t >= it.w.t ? 1 : 0);
-                if (k > 0) [[-3, 0], [3, 0], [0, -3], [0, 3]].forEach(([dx, dy]) => cv.text(it.s, x + dx, ty + dy, size, [glow[0], glow[1], glow[2], glow[3] * k], f));
+                // the glow only on the word being sung (and none in software): a whole lit line of halos cost too much
+                if (k > 0 && k < 1 && !this.light) [[-3, 0], [3, 0], [0, -3], [0, 3]].forEach(([dx, dy]) => cv.text(it.s, x + dx, ty + dy, size, [glow[0], glow[1], glow[2], glow[3] * k], f));
                 const a = 0.38 + 0.62 * k;
                 cv.text(it.s, x, ty, size, [240, 243, 248, Math.round(a * 255)], f);
                 x += it.width + space;
