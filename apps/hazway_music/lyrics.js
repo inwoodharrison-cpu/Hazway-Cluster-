@@ -22,11 +22,11 @@ const net = require('./net');
 
 const API = 'https://lrclib.net/api/';
 const NETEASE = 'https://music.163.com/api/';
-const CACHE_VERSION = 2;            // records from before the second source: a "not found" or untimed one is asked again
+const CACHE_VERSION = 3;            // older records are asked again once: word timings came in with 3
 const SYNC_TOLERANCE = 4;           // seconds: timed lyrics from a version longer or shorter than this are not used
 const NOT_FOUND_RETRY_MS = 24 * 3600 * 1000;
 const OFFLINE_RETRY_MS = 15000;
-const CACHE_MAX = 600;
+const CACHE_MAX = 3000;             // songs kept on the car (a few KB each): playlists' lyrics fetched ahead fit
 
 /** LRC text -> [{ t, text }] by time. Lines with several stamps appear at each; metadata tags are skipped. */
 function parseLrc(lrc) {
@@ -45,6 +45,27 @@ function parseLrc(lrc) {
         if (!stamps.length) return;
         const text = rest.replace(/<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>/g, '').trim();   // word stamps (enhanced LRC)
         stamps.forEach((t) => out.push({ t: Math.max(0, t - offset), text }));
+    });
+    out.sort((a, b) => a.t - b.t);
+    return out;
+}
+
+/**
+ * NetEase word-timed lyrics ("yrc") -> [{ t, end, text, words: [{ t, d, text }] }], seconds. A line is
+ * "[start,length](wordStart,wordLength,0)word(...)word"; JSON rows (credits) and credit lines are skipped.
+ */
+function parseYrc(yrc) {
+    const out = [];
+    String(yrc || '').split(/\r?\n/).forEach((row) => {
+        const head = /^\[(\d+),(\d+)\]/.exec(row);
+        if (!head) return;
+        const words = [];
+        const re = /\((\d+),(\d+),\d+\)([^(]*)/g;
+        let m;
+        while ((m = re.exec(row.slice(head[0].length)))) words.push({ t: Number(m[1]) / 1000, d: Number(m[2]) / 1000, text: m[3] });
+        const text = words.map((w) => w.text).join('').replace(/\s+/g, ' ').trim();
+        if (!text || /^[^:：]{1,24}\s*[:：]\s*\S/.test(text)) return;
+        out.push({ t: Number(head[1]) / 1000, end: (Number(head[1]) + Number(head[2])) / 1000, text, words });
     });
     out.sort((a, b) => a.t - b.t);
     return out;
@@ -102,6 +123,47 @@ class Lyrics {
         this.retryTimer = null;
     }
     onChange(fn) { this.listeners.push(fn); }
+
+    /**
+     * Songs to fetch ahead (a playlist's): looked up one by one, slowly, only while nothing is wanted now, into the
+     * cache, so they show without internet later. [{ title, artist, album, seconds }]
+     */
+    prefetch(songs) {
+        this.ahead = this.ahead || [];
+        const seen = new Set(this.ahead.map((x) => x.key));
+        (songs || []).forEach((x) => {
+            if (!x || !x.title) return;
+            const key = keyOf(x.title, x.artist);
+            if (seen.has(key)) return;
+            const c = this._read(key);
+            if (c && (c.v || 1) >= CACHE_VERSION && (c.status !== 'notfound' || Date.now() - c.at < NOT_FOUND_RETRY_MS)) return;
+            seen.add(key);
+            this.ahead.push({ key, title: x.title, artist: x.artist, album: x.album, dur: x.seconds > 0 ? Math.round(x.seconds) : 0 });
+        });
+        if (this.ahead.length && !this.aheadTimer) this.aheadTimer = setTimeout(() => this._ahead(), 3000);
+    }
+    async _ahead() {
+        this.aheadTimer = null;
+        if (!this.ahead || !this.ahead.length) return;
+        const later = (ms) => { this.aheadTimer = setTimeout(() => this._ahead(), ms); };
+        if (this.busy || Date.now() < this.waitUntil || (this.want_ && this.state.status === 'loading')) return later(2000);
+        const w = this.ahead.shift();
+        this.busy = true;
+        try {
+            const rec = await this._fetch(w);
+            rec.v = CACHE_VERSION;
+            this._write(w.key, rec);
+        } catch (e) {
+            if (e.retryAfter) this.waitUntil = Date.now() + e.retryAfter * 1000;
+            if (e.offline || e.retryAfter) this.ahead.unshift(w);       // tried again later
+        }
+        this.busy = false;
+        this.waitUntil = Math.max(this.waitUntil, Date.now() + 400);
+        if (this.want_ && this.state.status === 'loading') this._next();
+        later(2500);                                                     // gently: about 20 songs a minute
+    }
+    aheadLeft() { return this.ahead ? this.ahead.length : 0; }
+
     _set(s) { this.state = s; this.listeners.forEach((fn) => { try { fn(s); } catch (e) { this.log.error(e); } }); }
 
     /** The song to show: looked up (cache first) unless it is the one already shown or on its way. */
@@ -114,7 +176,7 @@ class Lyrics {
         this.want_ = { key, title, artist, album, dur };
         if (had) return;      // only the length came in: what we have stays
         const cached = this._read(key);
-        const stale = cached && (cached.status === 'notfound' || cached.status === 'plain') && (cached.v || 1) < CACHE_VERSION;
+        const stale = cached && cached.status !== 'instrumental' && (cached.v || 1) < CACHE_VERSION;
         if (cached && !stale && (cached.status !== 'notfound' || Date.now() - cached.at < NOT_FOUND_RETRY_MS)) {
             this._set(this._state(key, cached));
             return;
@@ -124,7 +186,7 @@ class Lyrics {
     }
 
     _state(key, rec) {
-        return { status: rec.status, lines: rec.synced ? parseLrc(rec.synced) : [], plain: rec.plain ? String(rec.plain).split(/\r?\n/) : [], key, cached: true, source: rec.source || 'LRCLIB' };
+        return { status: rec.status, lines: rec.yrc ? parseYrc(rec.yrc) : rec.synced ? parseLrc(rec.synced) : [], words: !!rec.yrc, plain: rec.plain ? String(rec.plain).split(/\r?\n/) : [], key, cached: true, source: rec.source || 'LRCLIB' };
     }
 
     async _next() {
@@ -161,12 +223,17 @@ class Lyrics {
         return r;
     }
 
-    /** LRCLIB, then NetEase when LRCLIB has nothing timed: the best of what they have. */
+    /**
+     * Both sources, the best kept: NetEase's word-timed lyrics (same song, same length) first, as they time every word;
+     * else LRCLIB's timed lines; else NetEase's timed lines; else plain text from either.
+     */
     async _fetch(w) {
         let lr = null, ne = null;
         try { lr = await this._lrclib(w); } catch (e) { if (e.offline) throw e; this.log.info('lyrics: LRCLIB ' + (e.message || e)); }
-        if (lr && (lr.status === 'synced' || lr.status === 'instrumental')) return lr;
+        if (lr && lr.status === 'instrumental') return lr;
         try { ne = await this._netease(w); } catch (e) { if (e.offline) throw e; this.log.info('lyrics: NetEase ' + (e.message || e)); }
+        if (ne && ne.status === 'synced' && ne.yrc) return ne;
+        if (lr && lr.status === 'synced') return lr;
         if (ne && ne.status === 'synced') return ne;
         if (lr) return lr;
         if (ne) return ne;
@@ -221,14 +288,15 @@ class Lyrics {
         for (let i = 0; i < Math.min(3, same.length); i++) {
             const s = same[i];
             const timedOk = !w.dur || !s.duration || near(s) <= SYNC_TOLERANCE;
-            const l = await this._get(NETEASE + 'song/lyric?lv=1&kv=1&tv=-1&id=' + encodeURIComponent(s.id));
+            const l = await this._get(NETEASE + 'song/lyric/v1?lv=1&yv=1&id=' + encodeURIComponent(s.id));
             const j = l.status === 200 && l.json ? l.json : null;
             if (!j) continue;
             if (j.nolyric || j.pureMusic) return { status: 'instrumental', at: Date.now(), source: 'NetEase' };
             const lrc = j.lrc && j.lrc.lyric ? dropCredits(j.lrc.lyric) : '';
             const lines = parseLrc(lrc).filter((x) => x.text);
             if (!lines.length) continue;
-            if (timedOk && hasStamps(lrc)) return { status: 'synced', synced: lrc, plain: lines.map((x) => x.text).join('\n'), at: Date.now(), id: s.id, source: 'NetEase' };
+            const yrc = j.yrc && j.yrc.lyric && parseYrc(j.yrc.lyric).length >= Math.max(3, lines.length * 0.6) ? j.yrc.lyric : '';
+            if (timedOk && hasStamps(lrc)) return { status: 'synced', synced: lrc, yrc, plain: lines.map((x) => x.text).join('\n'), at: Date.now(), id: s.id, source: 'NetEase' };
             return { status: 'plain', plain: lines.map((x) => x.text).join('\n'), at: Date.now(), id: s.id, source: 'NetEase' };
         }
         return null;
@@ -248,4 +316,4 @@ class Lyrics {
     }
 }
 
-module.exports = { Lyrics, parseLrc, baseTitle, firstArtist, keyOf, norm, sameTitle, sameArtist, dropCredits };
+module.exports = { Lyrics, parseLrc, parseYrc, baseTitle, firstArtist, keyOf, norm, sameTitle, sameArtist, dropCredits };
