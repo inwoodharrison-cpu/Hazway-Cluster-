@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "name": "Hazway",
   "theme": "hazway",
-  "_about": "Hazway: an original cluster, not modelled on any BMW one. One hzdash effect layer (shaders.js) draws the road running into the H monogram in the middle (its dashes move with the speed), the rising wedge of rev segments along the bottom (Portimao Blue, white in the shift zone, red past the redline), the speed line and the slim fuel and oil bars; the numbers and words are Outfit text widgets (h_* fonts, tools/bake_fonts.py). Speed big on the left with the other unit under it; the gear big on the right above BMW's black gear box (x 1406-1597, y 342-419), the drive mode below it. The road and monogram give way to the Waze map window. The bottom strip (clock, range, outside temperature) is the M view's. Widget reference: shared/hud.js header. Now playing (HmiMediaState: whatever the car itself shows as playing, Spotify over CarPlay or Bluetooth included) sits under the road: the title in white, the artist in blue, empty when nothing plays.",
+  "_about": "Hazway: an original cluster, not modelled on any BMW one. One hzdash effect layer (shaders.js) draws the road running into the H monogram in the middle (its dashes move with the speed), the rising wedge of rev segments along the bottom (Portimao Blue, white in the shift zone, red past the redline), the speed line and the slim fuel and oil bars; the numbers and words are Outfit text widgets (h_* fonts, tools/bake_fonts.py). Speed big on the left with the other unit under it; the gear big on the right above BMW's black gear box (x 1406-1597, y 342-419), the drive mode below it. The road and monogram give way to the Waze map window. The bottom strip (clock, range, outside temperature) is the M view's. Widget reference: shared/hud.js header. Now playing (HmiMediaState: whatever the car itself shows as playing, Spotify over CarPlay or Bluetooth included) sits under the road: the title in white, the artist in blue, empty when nothing plays. The H stands alone, large (no wordmark), Dec 4 2026.",
   "widgets": [
     {
       "id": "hz",
@@ -15,11 +15,11 @@
       "h": 660,
       "vp": [
         960,
-        200,
+        222,
         446,
         250
       ],
-      "roadTop": 350,
+      "roadTop": 352,
       "rev": [
         240,
         1680,
@@ -47,8 +47,8 @@
       ],
       "emblem": [
         960,
-        196,
-        164
+        222,
+        230
       ],
       "colA": [
         0.16,
@@ -73,21 +73,6 @@
         400
       ],
       "intro": 2600
-    },
-    {
-      "id": "logo_word",
-      "type": "text",
-      "class": "content",
-      "z": 5,
-      "x": 715,
-      "y": 300,
-      "w": 520,
-      "h": 41,
-      "text": "HAZWAY",
-      "font": "h_logo",
-      "color": "fg",
-      "align": "center",
-      "toggle": "!mapUp"
     },
     {
       "id": "speed",

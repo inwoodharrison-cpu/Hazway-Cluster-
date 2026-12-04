@@ -2,7 +2,7 @@
   "id": "hazway_cluster",
   "title": "Hazway Cluster",
   "description": "Hazway: an original instrument cluster in black, white and Portimao Blue with the Hazway logo, for iDrive 7 (MGU). Hazway for everyday, Hazway Track (torque in Nm, power in bhp, 0-60 timer, boost) in Sport and Sport Plus, a Portimao Blue shift light, now playing (Spotify and the rest) on both layouts, and a start-up animation where the H draws itself in.",
-  "version": "2.6.2",
+  "version": "2.6.3",
   "vendor": "custom",
   "loggingId": "HZC1",
   "autostart": true,

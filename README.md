@@ -8,7 +8,7 @@
 
 An original design, not a copy of any BMW cluster:
 
-- **Middle:** the Hazway H monogram and HAZWAY wordmark, with a road running into it. The road's centre dashes move with your speed.
+- **Middle:** the Hazway H, large,, with a road running into it. The road's centre dashes move with your speed.
 - **Speed and gear:** on one row either side of the logo, the same size: the speed in mph on the left with a blue line under it that fills with speed, the gear on the right with a matching line that fills with the revs and the drive mode (COMFORT, SPORT ...) under it.
 - **Bottom:** a rising wedge of rev segments, 0 to 8000 rpm: Portimao Blue, white in the shift zone, red past the redline.
 - **Now playing:** the song title and artist in the middle, on both layouts, from whatever the car itself shows as playing (Spotify or any app over CarPlay or Bluetooth). There's room for long names in full; only a very long one drops to a smaller size and, past that, ends in "...". Empty when nothing plays; it never touches the rev bars.
