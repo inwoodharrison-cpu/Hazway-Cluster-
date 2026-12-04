@@ -197,6 +197,22 @@ class Spotify {
     previous() { return this._cmd('POST', '/me/player/previous'); }
     playContext(uri) { return this._cmd('PUT', '/me/player/play', { context_uri: uri }); }
 
+    /** A playlist's songs (up to max): [{ title, artist, album, seconds }]. */
+    async playlistSongs(uri, max) {
+        const id = String(uri || '').split(':').pop();
+        const out = [];
+        let url = '/playlists/' + encodeURIComponent(id) + '/tracks?limit=100&fields=next,items(track(name,duration_ms,album(name),artists(name)))';
+        while (url && out.length < (max || 300)) {
+            const j = await this.api('GET', url);
+            (j && j.items || []).forEach((x) => {
+                const t = x && x.track;
+                if (t && t.name) out.push({ title: t.name, artist: (t.artists || []).map((a) => a.name).join(', '), album: t.album ? t.album.name : '', seconds: (t.duration_ms || 0) / 1000 });
+            });
+            url = j && j.next ? j.next.replace(API, '') : null;
+        }
+        return out;
+    }
+
     async refreshPlaylists() {
         if (!this.linked()) return;
         try {

@@ -715,7 +715,7 @@
       "y": 431,
       "w": 760,
       "h": 25,
-      "text": "{{mediaArtist}}",
+      "text": "{{mediaLine}}",
       "font": "h_nps",
       "color": "accent",
       "align": "center",

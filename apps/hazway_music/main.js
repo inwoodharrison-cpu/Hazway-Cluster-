@@ -11,6 +11,7 @@ const { Lyrics } = require('./lyrics');
 const { Spotify } = require('./spotify');
 const { Art } = require('./art');
 const { Page } = require('./page');
+const { Share } = require('./share');
 const net = require('./net');
 
 const MEDIA_IF = 'de.bmw.infotainment.hmi.hmimediastate.HmiMediaState';
@@ -32,9 +33,10 @@ class App {
         };
         this.car = new Car(ctx, ['speed'], extra);
         this.page = new Page(this);
+        this.share = new Share(ctx.dataDir, ctx.log);
         const kick = () => this.page.kick();
         this.media.onChange(() => { this._want(); kick(); });
-        this.lyrics.onChange(kick);
+        this.lyrics.onChange(() => { this._share(); kick(); });
         this.spotify.onChange(() => { this._want(); kick(); });
         this.art.onChange(kick);
         this.lastKey = null;
@@ -74,9 +76,31 @@ class App {
                 wait = p && p.is_playing ? 2500 : 10000;
             }
             this._want();
+            this._share();
+            this._ahead();
             this.page.kick();
         } catch (e) { this.log.warn('poll: ' + (e.message || e)); }
         setTimeout(() => this._poll(), wait);
+    }
+
+    /** The song and its timed lyrics for Hazway Cluster (share.js). */
+    _share() {
+        try { this.share.update(this.current(), this.lyrics.state, this.ctx.settings.get('lyricsOffset')); } catch (e) { this.log.warn('share: ' + (e.message || e)); }
+    }
+
+    /** With Spotify linked: the playlists' songs' lyrics fetched ahead, slowly, about once every 6 hours. */
+    async _ahead() {
+        if (!this.spotify.linked() || !this.spotify.playlists || !this.online()) return;
+        if (this.aheadAt && Date.now() - this.aheadAt < 6 * 3600 * 1000) return;
+        this.aheadAt = Date.now();
+        try {
+            const lists = this.spotify.playlists.slice(0, 30);
+            for (let i = 0; i < lists.length; i++) {
+                const songs = await this.spotify.playlistSongs(lists[i].uri, 300);
+                this.lyrics.prefetch(songs);
+            }
+            this.log.info('lyrics ahead: ' + this.lyrics.aheadLeft() + ' songs to fetch');
+        } catch (e) { this.log.info('lyrics ahead: ' + (e.message || e)); }
     }
 
     /** Lyrics off while the car moves, when the owner asked for that. */

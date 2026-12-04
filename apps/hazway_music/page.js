@@ -19,6 +19,7 @@ const C = {
 };
 const TABS = [['now', 'Now Playing'], ['lists', 'Playlists'], ['spotify', 'Spotify']];
 const LYR = { x: 650, w: 900, cx: 1100, top: 106, bottom: 470 };
+const LEAD = 0.15;          // s: a line shows this much before it is sung, so it is read in time
 
 Object.assign(themes.THEMES.m_tricolour, { sel: C.blue, selText: '#ffffff', accent2: C.blueHi, bg: C.bg });
 
@@ -169,6 +170,15 @@ class Page {
 
     controls(cv, cx, cy, np) {
         const sp = this.app.spotify, on = sp.linked();
+        if (!on) {
+            // not linked: no dead buttons, one that says what they need
+            const label = 'Link Spotify for play and skip', w = cv.textWidth(label, 18, font('bold')) + 56;
+            cv.roundRect(cx - w / 2, cy - 24, w, 48, 24, '#ffffff12');
+            cv.strokeRoundRect(cx - w / 2, cy - 24, w, 48, 24, 1.5, C.blue);
+            cv.text(label, cx, cy + 6, 18, C.text, font('bold', { align: 'center' }));
+            cv.target(cx - w / 2, cy - 28, w, 56, () => { this.tab = 'spotify'; this.kick(); }, 'ctl:link', 24);
+            return;
+        }
         const btn = (x, r, kind, run, key) => {
             cv.circle(x, cy, r, kind === 'play' ? (on ? C.blue : '#ffffff14') : '#ffffff10');
             const c = on ? '#ffffff' : C.faint;
@@ -210,7 +220,8 @@ class Page {
         if (timed) {
             lines = L.lines;
             const t = (np.position || 0) + (Number(set('lyricsOffset')) || 0);
-            for (let i = 0; i < lines.length; i++) { if (lines[i].t <= t) cur = i; else break; }
+            this.lyrT = t;
+            for (let i = 0; i < lines.length; i++) { if (lines[i].t <= t + LEAD) cur = i; else break; }
         } else if (st === 'plain') {
             lines = L.plain.map((x) => ({ text: x }));
             cur = np.duration ? Math.floor(Math.min(0.999, np.position / np.duration) * lines.length) : 0;
@@ -236,6 +247,7 @@ class Page {
                 const rows = wrap(cv, text, big, 'bold', LYR.w - 40, 2);
                 const y0 = y - (rows.length - 1) * (big + 4) / 2;
                 const T = this.tint || [41, 115, 224], glow = [T[0], T[1], T[2], 34];
+                if (L.words && lines[i].words && lines[i].words.length) { this.wordLine(cv, lines[i].words, y, big, T); continue; }
                 rows.forEach((r, j) => {
                     const ty = y0 + j * (big + 4) + big * 0.35, f = font('bold', { align: 'center' });
                     // a soft halo in the cover's colour: the line drawn a few times around itself, faint
@@ -262,6 +274,39 @@ class Page {
                 cv.target(x, fy - 30, bw, 42, () => this.ctx.settings.set('lyricsOffset', Math.max(-3, Math.min(3, Math.round((off + dv) * 4) / 4))), 'off:' + s, 10);
             });
         }
+    }
+
+    /**
+     * The line being sung, word by word: words sung so far bright (with the halo), the one being sung filling in, the
+     * rest dim. Up to two rows, centred on y.
+     */
+    wordLine(cv, words, y, size, T) {
+        const f = font('bold'), t = this.lyrT || 0, maxW = LYR.w - 40;
+        const ws = words.map((w) => ({ w, s: plain(w.text) })).filter((x) => x.s);
+        const rows = [[]];
+        let rowW = 0;
+        const space = cv.textWidth(' ', size, f);
+        ws.forEach((x) => {
+            x.width = cv.textWidth(x.s, size, f);
+            const add = (rows[rows.length - 1].length ? space : 0) + x.width;
+            if (rows[rows.length - 1].length && rowW + add > maxW && rows.length < 2) { rows.push([]); rowW = 0; }
+            rows[rows.length - 1].push(x);
+            rowW += (rows[rows.length - 1].length > 1 ? space : 0) + x.width;
+        });
+        const glow = [T[0], T[1], T[2], 34];
+        const y0 = y - (rows.length - 1) * (size + 4) / 2;
+        rows.forEach((row, j) => {
+            const total = row.reduce((a, x, k) => a + x.width + (k ? space : 0), 0);
+            let x = LYR.cx - total / 2;
+            const ty = y0 + j * (size + 4) + size * 0.35;
+            row.forEach((it) => {
+                const k = it.w.d > 0 ? Math.max(0, Math.min(1, (t - it.w.t) / it.w.d)) : (t >= it.w.t ? 1 : 0);
+                if (k > 0) [[-3, 0], [3, 0], [0, -3], [0, 3]].forEach(([dx, dy]) => cv.text(it.s, x + dx, ty + dy, size, [glow[0], glow[1], glow[2], glow[3] * k], f));
+                const a = 0.38 + 0.62 * k;
+                cv.text(it.s, x, ty, size, [240, 243, 248, Math.round(a * 255)], f);
+                x += it.width + space;
+            });
+        });
     }
 
     /* ---------------- Playlists ---------------- */

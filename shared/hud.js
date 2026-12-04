@@ -319,7 +319,7 @@ const TYRE_CORNERS = ['FL', 'FR', 'RL', 'RR'];
 // the HUD's place (the page's Position tab): settings that move / scale the layers already there, no rebuild
 const PLACE_KEYS = ['hudX', 'hudY', 'hudScale'];
 // settings that only change what a text shows (the next tick paints it), no rebuild
-const LIVE_KEYS = ['warnOil', 'warnCoolant', 'warnBoost', 'badge', 'badgeBMW', 'gFlipLat', 'gFlipLong', 'gRange', 'gTrail'];
+const LIVE_KEYS = ['lyricsCluster', 'warnOil', 'warnCoolant', 'warnBoost', 'badge', 'badgeBMW', 'gFlipLat', 'gFlipLong', 'gRange', 'gTrail'];
 // g (after cauliflowermossgrape's G-Force, MIT, idea only): a sample over G_BAD is a bad reading, not a corner;
 // the rest are averaged over G_AVG_MS so kerbs and potholes don't throw the dot about
 const G_BAD = 3;
@@ -359,6 +359,39 @@ function mediaText(v) {
     return t.replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"')
         .replace(/[\u2013\u2014]/g, '-').replace(/\u2026/g, '...').replace(/[^\x20-\x7e]/g, '').replace(/\s+/g, ' ').trim();
 }
+/**
+ * Hazway Music's timed lyrics for the song playing (its share.js): read from /tmp/hazway-music/now.json, or its data
+ * folder found next to ours, at most every 0.7 s and only when the file changed. The line is worked out here from the
+ * position's anchor, so it stays in time between writes. null when there is none (or the setting is off).
+ */
+const LYRIC_LEAD = 0.15;
+const lyricShare = { file: null, mtime: 0, rec: null, checked: 0, scanned: 0 };
+function lyricRecord(dataDir) {
+    const now = Date.now();
+    if (now - lyricShare.checked < 700) return lyricShare.rec;
+    lyricShare.checked = now;
+    const fs = require('fs'), path = require('path');
+    const cands = ['/tmp/hazway-music/now.json'];
+    if (lyricShare.file) cands.push(lyricShare.file);
+    else if (now - lyricShare.scanned > 30000 && dataDir) {
+        lyricShare.scanned = now;
+        try {
+            const up = path.resolve(dataDir, '..', '..');
+            fs.readdirSync(up).forEach((d) => { const f = path.join(up, d, 'data', 'hazway-music-now.json'); if (fs.existsSync(f)) lyricShare.file = f; });
+        } catch (e) { /* not allowed: /tmp only */ }
+        if (lyricShare.file) cands.push(lyricShare.file);
+    }
+    let best = null;
+    cands.forEach((f) => { try { const st = fs.statSync(f); if (!best || st.mtimeMs > best.m) best = { f, m: st.mtimeMs }; } catch (e) { /* none */ } });
+    if (!best) { lyricShare.rec = null; return null; }
+    if (best.m !== lyricShare.mtime) {
+        lyricShare.mtime = best.m;
+        try { lyricShare.rec = JSON.parse(fs.readFileSync(best.f, 'utf8')); } catch (e) { /* half written: next time */ }
+    }
+    return lyricShare.rec;
+}
+function lyricKey(t) { return mediaText(t).toLowerCase().replace(/[^a-z0-9]/g, ''); }
+
 /** Seconds as m:ss. */
 function clockOf(sec) { const t = Math.max(0, Math.floor(sec)); return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2); }   // its speed scale: 0..200 mph by 20, 0..330 km/h by 30 (linear)
 const ROAD_DASH_M = 12;            // the Sport road: metres per dash and gap (shaders.js sdash u_road)
@@ -1796,6 +1829,11 @@ class HudApp {
             case 'u:speed': return us ? 'MPH' : 'KM/H';
             case 'mediaTitle': return this._mediaOn() ? this.media.title : '';
             case 'mediaArtist': return this._mediaOn() ? this.media.artist : '';
+            case 'mediaLine': {         // the line being sung (Hazway Music, "Lyrics on the cluster"), else the artist
+                if (!this._mediaOn()) return '';
+                const line = this.setting('lyricsCluster') === false ? '' : this._lyricLine();
+                return line || this.media.artist;
+            }
             case 'mediaElapsed': { const e = this._mediaElapsed(); return e === null ? '' : clockOf(e); }
             case 'mediaLeft': { const e = this._mediaElapsed(); return e === null ? '' : '-' + clockOf(this.media.total - e); }
             case 'speed2': { const v = this._raw('speed'); return fix(isNum(v) ? (us ? v : v * 0.621371) : v, 0); }   // the other unit
@@ -2628,6 +2666,22 @@ class HudApp {
             if (e / k !== m.elapsed) m.moved = Date.now();
             m.elapsed = e / k; m.total = t / k; m.at = Date.now();
         }
+    }
+
+    /** Hazway Music's line being sung for the song playing here, '' without one (an instrumental gap, other song). */
+    _lyricLine() {
+        const r = lyricRecord(this.ctx.dataDir);
+        if (!r || !r.lines || !r.lines.length || Date.now() - (r.written || 0) > 15 * 60000) return '';
+        const a = lyricKey(r.title), b = lyricKey(this.media.title);
+        if (!a || !b || !(a === b || (Math.min(a.length, b.length) >= 4 && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0)))) return '';
+        const t = r.pos + (r.playing ? (Date.now() - r.at) / 1000 : 0) + (r.offset || 0) + LYRIC_LEAD;
+        let cur = -1;
+        for (let i = 0; i < r.lines.length; i++) { if (r.lines[i][0] <= t) cur = i; else break; }
+        if (cur < 0) return '';
+        // a long gap after a line (a solo): the artist again after 8 s, not a stale line
+        const next = r.lines[cur + 1];
+        if (next && next[0] - r.lines[cur][0] > 12 && t - r.lines[cur][0] > 8) return '';
+        return mediaText(r.lines[cur][1]);
     }
 
     /** Something is playing that has a title (the music panel shows it; "showWhen": "media"). */
