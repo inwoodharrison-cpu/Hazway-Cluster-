@@ -340,20 +340,6 @@
       "align": "left"
     },
     {
-      "id": "speed2",
-      "type": "text",
-      "class": "content",
-      "z": 5,
-      "x": 330,
-      "y": 440,
-      "w": 230,
-      "h": 27,
-      "text": "{{speed2}} {{u:speed2Lc}}",
-      "font": "h_unit",
-      "color": "dim",
-      "align": "right"
-    },
-    {
       "id": "gear",
       "type": "text",
       "class": "content",

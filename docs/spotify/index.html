@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Hazway Music · Link Spotify</title>
+<style>
+  :root { --bg: #04060a; --panel: #0b1018; --text: #f0f3f8; --dim: #8a96a8; --blue: #2973e0; --blue-hi: #5a9bff; --warn: #ffb020; --ok: #3ddc84; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: radial-gradient(120% 70% at 50% 0%, #0a1830, var(--bg) 70%); color: var(--text);
+         font: 17px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; justify-content: center; }
+  main { width: 100%; max-width: 440px; padding: 40px 16px; }
+  .logo { width: 64px; height: 64px; margin-bottom: 20px; }
+  h1 { font-size: 26px; line-height: 1.2; margin: 0 0 10px; }
+  p { color: var(--dim); margin: 0 0 14px; }
+  .card { background: var(--panel); border: 1px solid #ffffff14; border-radius: 16px; padding: 20px; margin-top: 18px; }
+  button { width: 100%; border: 0; border-radius: 999px; padding: 15px 18px; font: 600 17px/1 inherit; font-family: inherit; color: #fff; background: var(--blue); cursor: pointer; }
+  button:active { background: var(--blue-hi); }
+  .ok { color: var(--ok); } .warn { color: var(--warn); }
+  small { color: var(--dim); display: block; margin-top: 16px; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+    <rect width="64" height="64" rx="14" fill="#04060a"/>
+    <polygon points="22.4,14 28.6,14 23.6,50 17.4,50" fill="#f0f3f8"/>
+    <polygon points="40.4,14 46.6,14 41.6,50 35.4,50" fill="#f0f3f8"/>
+    <polygon points="24.6,31.8 39.6,29.4 38.9,34.4 23.9,36.8" fill="#2973e0"/>
+  </svg>
+  <div id="view"><h1>Hazway Music</h1><p>Loading…</p></div>
+  <small>This page only passes Spotify's one-time sign-in code to your car. Your Spotify password goes to Spotify alone.</small>
+</main>
+<script>
+(function () {
+  var SCOPES = 'user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative';
+  var q = new URLSearchParams(location.search);
+  var self = location.origin + location.pathname.replace(/index\.html$/, '');
+  var view = document.getElementById('view');
+  function show(title, text, cls, button) {
+    view.innerHTML = '';
+    var h = document.createElement('h1'); h.textContent = title; if (cls) h.className = cls; view.appendChild(h);
+    (Array.isArray(text) ? text : [text]).forEach(function (t) { var p = document.createElement('p'); p.textContent = t; view.appendChild(p); });
+    if (button) { var c = document.createElement('div'); c.className = 'card'; var b = document.createElement('button'); b.textContent = button.label; b.onclick = button.run; c.appendChild(b); view.appendChild(c); }
+  }
+  var topicOk = function (s) { return /^hzw[A-Za-z0-9]{10,40}$/.test(s || ''); };
+
+  // back from Spotify: hand the one-time code (or Spotify's error) to the car's topic
+  if (q.has('state') && (q.has('code') || q.has('error'))) {
+    var topic = q.get('state');
+    if (!topicOk(topic)) return show('Something went wrong', 'This link is not from your car. Start again from the Spotify tab in Hazway Music.', 'warn');
+    var msg = q.has('code') ? 'code:' + q.get('code') : 'error:' + q.get('error');
+    show('Linking…', 'Sending the sign-in to your car.');
+    history.replaceState(null, '', self);           // the code leaves the address bar
+    fetch('https://ntfy.sh/' + topic, { method: 'POST', body: msg })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        if (q.has('error')) show('Not linked', 'Spotify said: ' + q.get('error') + '. You can try again from the car.', 'warn');
+        else show('Done', ['Look at your car: Hazway Music links in a few seconds.', 'You can close this page.'], 'ok');
+      })
+      .catch(function (e) { show('Couldn\'t reach your car', ['Check your phone has internet, then scan the code on the car again.', String(e.message || e)], 'warn'); });
+    return;
+  }
+
+  // from the car's QR code: on to Spotify's sign-in
+  var id = q.get('i'), s = q.get('s'), c = q.get('c');
+  if (!/^[0-9a-f]{32}$/.test(id || '') || !topicOk(s) || !/^[A-Za-z0-9_-]{43}$/.test(c || '')) {
+    return show('Hazway Music', 'Open the Spotify tab in Hazway Music on the car and scan the code there.');
+  }
+  var url = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
+    response_type: 'code', client_id: id, scope: SCOPES, redirect_uri: self, state: s,
+    code_challenge_method: 'S256', code_challenge: c,
+  }).toString();
+  show('Link Spotify to your car', ['Hazway Music will show what\'s playing with its album art, play, pause and skip, and start your playlists.',
+    'Next, sign in to Spotify and tap Agree.'], null, { label: 'Continue to Spotify', run: function () { location.href = url; } });
+})();
+</script>
+</body>
+</html>
