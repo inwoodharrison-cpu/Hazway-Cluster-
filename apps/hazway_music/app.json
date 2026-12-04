@@ -2,7 +2,7 @@
   "id": "hazway_music",
   "title": "Hazway Music",
   "description": "Hazway Music: what plays (Spotify through CarPlay, or the car's own sources) with its lyrics timed to the song, and with your Spotify linked: album art, play, pause and skip, and your playlists.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "vendor": "custom",
   "loggingId": "HZM1",
   "iconGlyph": "HZM",
@@ -103,7 +103,7 @@
   ],
   "config": {
     "spotify": {
-      "clientId": "",
+      "clientId": "206b502839bb49b3bafcd490a03a97e4",
       "pairPage": "https://inwoodharrison-cpu.github.io/Hazway-Cluster-/spotify/"
     },
     "_comment": "spotify.clientId: the owner's Spotify app (developer.spotify.com, Web API, redirect URI = pairPage). Not a secret (PKCE). pairPage: docs/spotify/index.html on GitHub Pages."
