@@ -68,7 +68,7 @@ class Art {
             const px = scale(j.data, j.width, j.height, SIZE);
             const id = BASE + (this.next++ % 4);
             rec.setImage(id, SIZE, SIZE, Buffer.from(px.buffer));
-            this.cache.unshift({ url, img: { id, w: SIZE, h: SIZE } });
+            this.cache.unshift({ url, img: { id, w: SIZE, h: SIZE, tint: tintOf(px) } });
             this.cache = this.cache.slice(0, 2);
             this.listeners.forEach((fn) => fn());
         } catch (e) {
@@ -78,6 +78,20 @@ class Art {
         }
         this.busy = null;
     }
+}
+
+/** The cover's main colour, for the page behind it: an average that favours vivid pixels over greys, blacks and whites. */
+function tintOf(px) {
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < px.length; i += 16) {
+        const R = px[i], G = px[i + 1], B = px[i + 2], mx = Math.max(R, G, B), mn = Math.min(R, G, B);
+        const w = (mx - mn) / 255 * (mx > 30 ? 1 : 0.1) + 0.02;      // saturation, dark pixels count little
+        r += R * w; g += G * w; b += B * w; n += w;
+    }
+    r /= n; g /= n; b /= n;
+    // brightened to a usable glow: the strongest channel at 200
+    const k = 200 / Math.max(1, r, g, b);
+    return [Math.round(Math.min(255, r * k)), Math.round(Math.min(255, g * k)), Math.round(Math.min(255, b * k))];
 }
 
 /** A square crop of RGBA w x h, box-filtered to n x n, opaque. */
@@ -97,4 +111,4 @@ function scale(src, w, h, n) {
     return out;
 }
 
-module.exports = { Art, scale };
+module.exports = { Art, scale, tintOf };

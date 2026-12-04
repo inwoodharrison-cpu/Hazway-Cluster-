@@ -75,7 +75,14 @@ class Page {
     draw(cv, now) {
         const a = this.app, bottom = G.pageBottom ? G.pageBottom(cv) : 512;
         cv.clear(C.bg);
-        cv.gradientRect(0, 0, W, bottom + 8, [[0, C.glow], [0.6, '#06090f'], [1, C.bg]]);
+        // the background takes the cover's colour (Portimao Blue without one), easing over as the song changes
+        const np0 = this.tab === 'now' ? a.current() : null, img0 = np0 ? a.art.forSong(np0) : null;
+        const want = img0 && img0.tint ? img0.tint : [41, 115, 224];
+        const was = this.tint || want, k = 0.12;
+        this.tint = [0, 1, 2].map((i) => was[i] + (want[i] - was[i]) * k);
+        if (this.tint.some((v, i) => Math.abs(v - want[i]) > 1)) this.kick();
+        const T = this.tint, shade = (f, al) => [T[0] * f, T[1] * f, T[2] * f, al * 255];
+        cv.gradientRect(0, 0, W, bottom + 8, [[0, shade(0.32, 1)], [0.45, shade(0.12, 1)], [1, C.bg]]);
         const sp = a.spotify;
         G.frame(cv, this.ctx.theme(), [], -1, [
             a.online() ? null : { text: 'OFFLINE', color: C.warn },
@@ -118,25 +125,26 @@ class Page {
             cv.text('Nothing playing', tx, ay + 40, 32, C.text, font('bold'));
             wrap(cv, 'Play something in Spotify through CarPlay, or pick a playlist.', 22, 'label', tw, 3).forEach((r, i) => cv.text(r, tx, ay + 84 + i * 30, 22, C.dim, font('label')));
         } else {
+            cv.text(np.source === 'spotify' ? 'SPOTIFY' + (np.device ? ' · ' + plain(np.device).toUpperCase() : '') : 'NOW PLAYING', tx, ay + 14, 14, C.faint, font('bold', { spacing: 1.5 }));
             const rows = wrap(cv, plain(np.title), 32, 'bold', tw, 2);
-            rows.forEach((r, i) => cv.text(r, tx, ay + 34 + i * 38, 32, C.text, font('bold')));
-            const y1 = ay + 34 + rows.length * 38;
-            cv.text(fit(cv, plain(np.artist), 24, 'label', tw), tx, y1 + 4, 24, C.blueHi, font('label'));
-            if (np.album) cv.text(fit(cv, plain(np.album), 20, 'label', tw), tx, y1 + 36, 20, C.dim, font('label'));
-            cv.text(np.source === 'spotify' ? 'SPOTIFY' + (np.device ? ' · ' + plain(np.device).toUpperCase() : '') : 'FROM THE CAR', tx, ay + as - 4, 15, C.faint, font('bold', { spacing: 1.5 }));
+            rows.forEach((r, i) => cv.text(r, tx, ay + 54 + i * 38, 32, C.text, font('bold')));
+            const y1 = ay + 54 + rows.length * 38;
+            const T = this.tint || [41, 115, 224], hi = T.map((v) => Math.min(255, v * 0.6 + 110));      // the cover's colour, lightened
+            cv.text(fit(cv, plain(np.artist), 24, 'label', tw), tx, y1 + 2, 24, [hi[0], hi[1], hi[2], 255], font('label'));
+            if (np.album) cv.text(fit(cv, plain(np.album), 20, 'label', tw), tx, y1 + 32, 20, C.dim, font('label'));
         }
-        // progress
-        const py = 384, px0 = 40, pw = 560;
+        // progress, in the column beside the art
+        const py = ay + as - 42, px0 = tx, pw = 600 - tx;
         const frac = np && np.duration ? Math.min(1, np.position / np.duration) : 0;
         cv.roundRect(px0, py, pw, 6, 3, '#ffffff1c');
         if (frac > 0) cv.roundRect(px0, py, Math.max(6, pw * frac), 6, 3, C.blue);
         if (frac > 0) cv.circle(px0 + pw * frac, py + 3, 8, '#ffffff');
         if (np && np.duration) {
-            cv.text(clock(np.position), px0, py + 34, 20, C.dim, font('num'));
-            cv.text('-' + clock(np.duration - np.position), px0 + pw, py + 34, 20, C.dim, font('num', { align: 'right' }));
+            cv.text(clock(np.position), px0, py + 34, 18, C.dim, font('num'));
+            cv.text('-' + clock(np.duration - np.position), px0 + pw, py + 34, 18, C.dim, font('num', { align: 'right' }));
         }
-        // controls (Spotify)
-        this.controls(cv, 320, 452, np);
+        // controls (Spotify), centred under the art and the song
+        this.controls(cv, 320, 440, np);
         // the lyrics
         this.lyrics(cv, now, np);
     }
@@ -222,12 +230,18 @@ class Page {
             const y = midY + (d - shift) * rowH;
             const isCur = d === 0;
             const dist = Math.abs(d - shift);
-            const alpha = Math.max(0.12, 1 - dist * 0.32);
+            const alpha = Math.max(0.08, 1 - dist * 0.44);
             const c = isCur ? C.text : G.withAlpha('#b8c4d6', alpha);
             if (isCur) {
                 const rows = wrap(cv, text, big, 'bold', LYR.w - 40, 2);
                 const y0 = y - (rows.length - 1) * (big + 4) / 2;
-                rows.forEach((r, j) => cv.text(r, LYR.cx, y0 + j * (big + 4) + big * 0.35, big, c, font('bold', { align: 'center' })));
+                const T = this.tint || [41, 115, 224], glow = [T[0], T[1], T[2], 34];
+                rows.forEach((r, j) => {
+                    const ty = y0 + j * (big + 4) + big * 0.35, f = font('bold', { align: 'center' });
+                    // a soft halo in the cover's colour: the line drawn a few times around itself, faint
+                    [[-3, 0], [3, 0], [0, -3], [0, 3], [-2, -2], [2, 2], [-2, 2], [2, -2]].forEach(([dx, dy]) => cv.text(r, LYR.cx + dx, ty + dy, big, glow, f));
+                    cv.text(r, LYR.cx, ty, big, c, f);
+                });
             } else {
                 cv.text(fit(cv, text, small, 'label', LYR.w - 40), LYR.cx, y + small * 0.35 + (d < 0 ? -10 : 10), small, c, font('label', { align: 'center' }));
             }
