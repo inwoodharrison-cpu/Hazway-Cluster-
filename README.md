@@ -47,9 +47,9 @@ A second app for the centre screen: what's playing with its **lyrics, timed to t
 <p align="center"><img src="docs/images/music-now.png" width="900" alt="Hazway Music: now playing with timed lyrics"></p>
 
 - **Now Playing:** the song, artist and album, a progress bar, and the lyrics: the line being sung large in white, the lines around it smaller, moving on with the song. Timing a little off? Nudge it with − / + (0.25 s steps), it's remembered.
-- **Works without linking anything:** it follows whatever the car shows as playing (Spotify through CarPlay, the radio, Bluetooth, USB) and finds the lyrics for it.
+- **Works without linking anything:** it follows whatever the car shows as playing (Spotify through CarPlay, the radio, Bluetooth, USB), finds the lyrics for it and shows the real album cover (looked up on Deezer) in place of the Hazway disc.
 - **With Spotify linked (Premium):** album art, the buttons play, pause and skip on your phone's Spotify (so through CarPlay), and the **Playlists** tab starts any of your playlists. Spotify's own position makes the lyric timing exact.
-- **Lyrics** come from [LRCLIB](https://lrclib.net), a free open lyrics database. Songs you've played before are kept on the car and show without internet. Some songs aren't there yet; it says so.
+- **Lyrics** come from [LRCLIB](https://lrclib.net), a free open lyrics database, and, when it has nothing timed, from NetEase Cloud Music's much bigger catalogue. Only the same song at the same length is used, so a live or radio version's timing never gets in. Songs you've played before are kept on the car and show without internet. The rare song neither has says so.
 - **Settings:** lyrics while driving (on by default; turn off to hide them on the move), lyrics size, timing.
 
 <p align="center"><img src="docs/images/music-playlists.png" width="900" alt="Your Spotify playlists"></p>

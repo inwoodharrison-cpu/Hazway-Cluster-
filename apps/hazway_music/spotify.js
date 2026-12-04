@@ -148,8 +148,11 @@ class Spotify {
     async poll() {
         if (!this.linked()) return null;
         try {
+            const t0 = Date.now();
             const j = await this.api('GET', '/me/player?additional_types=track,episode');
-            this.player = j ? Object.assign(j, { at: Date.now() }) : null;
+            // the position was read about halfway through the round trip: counted from then, so the lyrics don't lag
+            const at = Date.now() - Math.min(1500, (Date.now() - t0) / 2);
+            this.player = j ? Object.assign(j, { at }) : null;
             if (this.why && this.status === 'linked') this.why = '';
         } catch (e) {
             if (e.offline) this.why = 'Not online';

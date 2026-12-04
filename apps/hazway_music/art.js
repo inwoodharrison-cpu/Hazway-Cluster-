@@ -1,18 +1,56 @@
 'use strict';
 /**
- * art.js - album art: Spotify's JPEG (the ~300 px one), decoded in plain JS (jpeg.js: jpeg-js, BSD) and handed to the
- * kit as a pixel image (record.js setImage), as Cluster Themes does with its theme pictures. Two kept at a time.
+ * art.js - album art: Spotify's JPEG (the ~300 px one) when Spotify is linked, else the cover looked up by title and
+ * artist on Deezer (free, no account), so whatever plays through CarPlay shows its real cover. Decoded in plain JS
+ * (jpeg.js: jpeg-js, BSD) and handed to the kit as a pixel image (record.js setImage), as Cluster Themes does with its
+ * theme pictures. Two kept at a time; a song's cover address is remembered so it is looked up once.
  */
 const net = require('./net');
 const decode = require('./jpeg');
 const rec = require('./kit/record');
 
 const BASE = 0x485a0000;            // our image ids ('HZ' + n), clear of the kit's own and Cluster Themes' 'HP'
-const SIZE = 256;
+const SIZE = 300;
+const DEEZER = 'https://api.deezer.com/search?limit=10&q=';
 
 class Art {
-    constructor(o) { this.o = o; this.cache = []; this.busy = null; this.next = 0; this.listeners = []; }
+    constructor(o) { this.o = o; this.cache = []; this.busy = null; this.next = 0; this.listeners = []; this.found = {}; this.finding = null; }
     onChange(fn) { this.listeners.push(fn); }
+    /** The cover for what plays: Spotify's when it gave one, else Deezer's for the title and artist. { id, w, h } or null. */
+    forSong(np) {
+        if (!np) return null;
+        if (np.art) return this.get(np.art);
+        const key = String(np.artist || '') + '|' + String(np.title || '');
+        if (!np.title) return null;
+        const f = this.found[key];
+        if (f && f.url) return this.get(f.url);
+        if (!f && this.finding !== key) this._find(key, np);
+        return null;
+    }
+    async _find(key, np) {
+        this.finding = key;
+        const { baseTitle, firstArtist, sameTitle, sameArtist } = require('./lyrics');
+        let url = null;
+        try {
+            const tries = ['artist:"' + firstArtist(np.artist) + '" track:"' + baseTitle(np.title) + '"', firstArtist(np.artist) + ' ' + baseTitle(np.title)];
+            for (let i = 0; i < tries.length && !url; i++) {
+                const r = await net.getJson(DEEZER + encodeURIComponent(tries[i]), { dataDir: this.o.dataDir, userAgent: this.o.userAgent, timeoutMs: 10000 });
+                const list = r.status === 200 && r.json && Array.isArray(r.json.data) ? r.json.data : [];
+                const near = (x) => (np.duration && x.duration ? Math.abs(x.duration - np.duration) : 0);
+                const hit = list.filter((x) => x.album && sameTitle(np.title, x.title) && sameArtist(np.artist, x.artist && x.artist.name)).sort((a, b) => near(a) - near(b))[0];
+                const c = hit && (hit.album.cover_big || hit.album.cover_medium);
+                if (c) url = c.replace(/\/\d+x\d+-/, '/' + SIZE + 'x' + SIZE + '-');
+            }
+            this.found[key] = { url, at: Date.now() };
+        } catch (e) {
+            if (!e.offline) this.found[key] = { url: null, at: Date.now() };     // offline: asked again once online
+            if (this.o.log) this.o.log.info('art lookup: ' + (e.message || e));
+        }
+        const keys = Object.keys(this.found);
+        if (keys.length > 200) keys.slice(0, keys.length - 200).forEach((k) => delete this.found[k]);
+        this.finding = null;
+        if (url) this.get(url); else this.listeners.forEach((fn) => fn());
+    }
     /** { id, w, h } for url once it is in, else null (and it is fetched). */
     get(url) {
         if (!url) return null;
@@ -24,7 +62,7 @@ class Art {
     async _load(url) {
         this.busy = url;
         try {
-            const r = await net.request(url, { dataDir: this.o.dataDir, userAgent: this.o.userAgent, maxBytes: 600000, timeoutMs: 10000 });
+            const r = await net.request(url, { dataDir: this.o.dataDir, userAgent: this.o.userAgent, maxBytes: 600000, timeoutMs: 10000, httpFallback: true });
             if (r.status !== 200) throw new Error('HTTP ' + r.status);
             const j = decode(r.buf, { useTArray: true, formatAsRGBA: true, maxResolutionInMP: 2, maxMemoryUsageInMB: 64 });
             const px = scale(j.data, j.width, j.height, SIZE);

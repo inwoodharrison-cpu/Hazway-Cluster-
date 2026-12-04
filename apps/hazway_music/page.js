@@ -109,8 +109,8 @@ class Page {
     nowTab(cv, now, bottom) {
         const a = this.app, np = a.current();
         // the art (or the Hazway disc) and the song
-        const ax = 40, ay = 104, as = 232;
-        const img = np && np.art ? a.art.get(np.art) : null;
+        const ax = 40, ay = 98, as = 266;
+        const img = a.art.forSong(np);
         if (img) { cv.image(img.id, ax, ay, as, as); cv.strokeRoundRect(ax, ay, as, as, 6, 1, '#ffffff22'); }
         else this.disc(cv, ax + as / 2, ay + as / 2, as / 2 - 4, now, np && np.playing);
         const tx = ax + as + 28, tw = 600 - tx;
@@ -126,7 +126,7 @@ class Page {
             cv.text(np.source === 'spotify' ? 'SPOTIFY' + (np.device ? ' · ' + plain(np.device).toUpperCase() : '') : 'FROM THE CAR', tx, ay + as - 4, 15, C.faint, font('bold', { spacing: 1.5 }));
         }
         // progress
-        const py = 372, px0 = 40, pw = 560;
+        const py = 384, px0 = 40, pw = 560;
         const frac = np && np.duration ? Math.min(1, np.position / np.duration) : 0;
         cv.roundRect(px0, py, pw, 6, 3, '#ffffff1c');
         if (frac > 0) cv.roundRect(px0, py, Math.max(6, pw * frac), 6, 3, C.blue);
@@ -196,7 +196,7 @@ class Page {
         if (st === 'loading') return msg('Finding the lyrics...');
         if (st === 'offline') return msg('Lyrics need internet', 'Turn on the MGU Store internet uplink (your phone\'s hotspot, a USB stick or Wi-Fi). Songs played before still show without it.');
         if (st === 'instrumental') return msg('Instrumental');
-        if (st === 'notfound') return msg('No lyrics found for this song', 'LRCLIB doesn\'t have it yet.');
+        if (st === 'notfound') return msg('No lyrics found for this song', 'Neither LRCLIB nor NetEase has it yet: asked again tomorrow.');
         if (st === 'error') return msg('Couldn\'t get the lyrics', L.why || '');
         let lines = [], cur = -1, timed = st === 'synced';
         if (timed) {
@@ -235,7 +235,8 @@ class Page {
         cv.noclip();
         // the source and the timing
         const fy = 500;
-        cv.text(timed ? 'Lyrics: LRCLIB' : 'Lyrics: LRCLIB · not timed', LYR.x, fy, 16, C.faint, font('label'));
+        const src = L.source || 'LRCLIB';
+        cv.text(timed ? 'Lyrics: ' + src : 'Lyrics: ' + src + ' · not timed', LYR.x, fy, 16, C.faint, font('label'));
         if (timed) {
             const off = Number(set('lyricsOffset')) || 0;
             const lbl = 'Timing ' + (off > 0 ? '+' : '') + off.toFixed(2).replace(/0$/, '') + ' s';

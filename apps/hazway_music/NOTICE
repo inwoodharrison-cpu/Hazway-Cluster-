@@ -2,7 +2,8 @@ Hazway Music - third-party notices
 ==================================
 
 The app's own code (main.js, page.js, lyrics.js, spotify.js, art.js, net.js, nowplaying.js) is MIT, part of the
-Hazway repository (LICENSE). Lyrics come from LRCLIB (https://lrclib.net) at run time; none ship with the app.
+Hazway repository (LICENSE). Lyrics come from LRCLIB (https://lrclib.net) and NetEase Cloud Music (music.163.com) at run time, album covers from
+Spotify or Deezer (api.deezer.com); none ship with the app.
 Spotify is a trademark of Spotify AB; this app uses the Spotify Web API with the owner's own developer app.
 
 Besides its own code, the app ships with:
