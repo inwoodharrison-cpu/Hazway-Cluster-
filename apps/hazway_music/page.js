@@ -19,7 +19,7 @@ const C = {
 };
 const TABS = [['now', 'Now Playing'], ['lists', 'Playlists'], ['spotify', 'Spotify']];
 const LYR = { x: 650, w: 900, cx: 1100, top: 106, bottom: 470 };
-const LEAD = 0.15;          // s: a line shows this much before it is sung, so it is read in time
+const LEAD = 0;             // s: lines show as they are sung (they were 0.15 s early: with CarPlay's own lag, ahead)
 
 Object.assign(themes.THEMES.m_tricolour, { sel: C.blue, selText: '#ffffff', accent2: C.blueHi, bg: C.bg });
 

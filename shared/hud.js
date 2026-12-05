@@ -364,7 +364,7 @@ function mediaText(v) {
  * folder found next to ours, at most every 0.7 s and only when the file changed. The line is worked out here from the
  * position's anchor, so it stays in time between writes. null when there is none (or the setting is off).
  */
-const LYRIC_LEAD = 0.15;
+const LYRIC_LEAD = 0;        // the cluster's lyric line on time (was 0.15 s early)
 const lyricShare = { file: null, mtime: 0, rec: null, checked: 0, scanned: 0 };
 function lyricRecord(dataDir) {
     const now = Date.now();

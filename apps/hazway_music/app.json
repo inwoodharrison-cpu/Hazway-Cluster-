@@ -2,7 +2,7 @@
   "id": "hazway_music",
   "title": "Hazway Music",
   "description": "Hazway Music: what plays (Spotify through CarPlay, or the car's own sources) with its lyrics timed to the song, and with your Spotify linked: album art, play, pause and skip, and your playlists.",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "vendor": "custom",
   "loggingId": "HZM1",
   "iconGlyph": "HZM",
@@ -59,7 +59,7 @@
       "label": "Lyrics timing",
       "type": "number",
       "unit": "s",
-      "default": 0,
+      "default": -0.5,
       "steps": [
         -3,
         -2.5,
@@ -82,7 +82,8 @@
         2,
         2.5,
         3
-      ]
+      ],
+      "reset": 1
     },
     {
       "key": "demo",
