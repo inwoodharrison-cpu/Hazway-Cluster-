@@ -62,6 +62,22 @@ A second app for the centre screen: what's playing with its **lyrics, timed to t
 
 It needs a Spotify app of your own (free, at developer.spotify.com, needs Premium): its Client ID goes in `apps/hazway_music/app.json` → `config.spotify.clientId`, with the redirect URI `https://inwoodharrison-cpu.github.io/Hazway-Cluster-/spotify/` and this repository's GitHub Pages on (`main`, `/docs`).
 
+## Hazway Ambient
+
+<img src="apps/hazway_ambient/icon.png" width="72" align="left" alt="Hazway Ambient icon">
+
+The cabin's ambient light, the Hazway way: **120 named colours** in 12 families, a mixer for **any other colour**, and **30 animated looks** (Hazway, Aurora, Dubai Nights, Synthwave, Lava, Thunderstorm ...), each at three speeds.
+
+<p align="center"><img src="docs/images/ambient-looks.png" width="900" alt="Hazway Ambient: animations"></p>
+
+- **Whole car, or upper and lower lights** each in their own colour, with brightness in steps of 10%.
+- **Driving modes:** Sport starts out red (Lava); any mode can have its own look, BMW's own light, or the usual one.
+- **My looks:** ten places for your own.
+- **On the move** the lively animations (Party, Heartbeat, Storm, Hot and Cold, Festive) hold back to a slow drift of the same colours.
+- It starts with the car, dims at night, and gives the lights back to BMW when you lock the car, so the car can sleep. **Back to BMW's own light** does the same at any time.
+
+**One ambient light app at a time:** remove Ambient config (or any other) before turning this one on, or the two overwrite each other's colours. The car takes about five light commands a second, so the animations are slow colour movements between the two sides of the cabin rather than fast effects. Built on the light control of [Ambient config](https://github.com/cauliflowermossgrape/idrive7-apps) (MIT), without its headlight functions. Tested on a simulated light controller, not yet on a car: try it parked first.
+
 ## Install on the car
 
 1. Put this folder's contents on the `main` branch of a GitHub repository of your own. `mgu-repo.json`, `apps/`, `shared/`, `kit/` and `tools/` must be at the top of the repository, not inside another folder.

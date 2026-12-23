@@ -1,0 +1,155 @@
+{
+  "id": "hazway_ambient",
+  "title": "Hazway Ambient",
+  "description": "Hazway Ambient: the cabin's ambient light in 120 colours or any you mix, 30 animated looks, and a look of its own for each driving mode, in the Hazway style.",
+  "version": "1.0.0",
+  "vendor": "custom",
+  "loggingId": "HZA1",
+  "iconGlyph": "HZA",
+  "autostart": true,
+  "signals": {
+    "de.bmw.body.interiorillumination.AmbientLight": {
+      "_optional": "BMW ambient status and current colour profile",
+      "ambientLightActive": "rs",
+      "brightnessAmbientLight": "rs",
+      "currentInteriorLightProfile": "rsw"
+    },
+    "de.bmw.infotainment.misc.ComfortFunctionIuK": {
+      "_optional": "BMW colour slots on cars with ComfortFunctionIuK",
+      "ambientLightInteriorColour": "w",
+      "statusAmbientLightInteriorColour": "rs"
+    },
+    "de.bmw.infotainment.drivingexcitement.FES": {
+      "_optional": "the driving mode: colours by mode",
+      "statusFESVehicleDynamicSwitchHMI": "rs"
+    },
+    "de.bmw.infotainment.misc.MDrive": {
+      "_optional": "an M car's M Setup engine mode: colours by mode",
+      "controlDisplayMSystems": "rs",
+      "controlDisplayMSystemsMDrive": "rs",
+      "statusMDriveTwo": "rs",
+      "statusMHybrid": "s",
+      "statusMHybrid2": "s",
+      "statusMConfigurationMDrive": "rs"
+    },
+    "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu": {
+      "_instances": "SystemFunctionsInternalTasuInst1",
+      "_methods": [
+        "sendTasuRequest"
+      ],
+      "_broadcasts": [
+        "sendTasuResponse"
+      ]
+    },
+    "de.bmw.infotainment.vehicle.Vehicle": {
+      "_optional": "day or night: dimmer at night",
+      "statusDayNightChangeOver": "rs"
+    },
+    "de.bmw.infrastructure.VehicleCondition": {
+      "_optional": "the car locked and left: the car's own light",
+      "VehicleCondition": "s",
+      "vehicleConditionNoCrc": "s"
+    },
+    "de.bmw.body.Light": {
+      "_optional": "the turn signals: that side's lights breathe green",
+      "StatusFunctionsIndicators": "s"
+    },
+    "de.bmw.body.DoorsWindowsRoofMirrors": {
+      "_optional": "an open door: its lights red",
+      "CentralLockingSystemAndPanelStatus": "s"
+    },
+    "de.bmw.infotainment.vehicle.Vehicle2": {
+      "_optional": "the car's speed: driven (for a car that does not say it is locked and left), and the light show only standing still",
+      "statusCarSpeed2": "rs"
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "canvas",
+      "title": "Hazway Ambient",
+      "buttons": [
+        [
+          "BTN_SETTINGS",
+          "All settings"
+        ]
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "follow",
+      "label": "Look by driving mode",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "welcome",
+      "label": "Light comes up gently at each start",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "nightDim",
+      "label": "Dimmer at night",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "keep",
+      "label": "My light on again at each start",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "drive",
+      "label": "Steering wheel",
+      "type": "choice",
+      "default": "rhd",
+      "options": [
+        [
+          "rhd",
+          "Right (UK)"
+        ],
+        [
+          "lhd",
+          "Left"
+        ]
+      ]
+    },
+    {
+      "key": "turnGlow",
+      "label": "Door line blinks green with the indicator (still colours only)",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "doorRed",
+      "label": "An open door's line blinks red (still colours only)",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "footwellDoor",
+      "label": "BMW's white footwell light with a door open (still colours only)",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "decorWith",
+      "label": "Decor lights go with",
+      "type": "choice",
+      "default": "upper",
+      "options": [
+        [
+          "upper",
+          "Upper lights"
+        ],
+        [
+          "lower",
+          "Lower lights"
+        ]
+      ]
+    }
+  ]
+}

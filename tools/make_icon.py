@@ -1,7 +1,7 @@
 """Hazway app icon: the H monogram as the cluster draws it (shaders.js hzdash): two slanted white uprights and a
 rising Portimao Blue crossbar, on black with a soft blue glow. 140 x 140 (the car's app list size).
 
-    python3 tools/make_icon.py apps/hazway_cluster/icon.png [--note]
+    python3 tools/make_icon.py apps/hazway_cluster/icon.png [--note | --glow]
 """
 import sys
 from PIL import Image, ImageDraw, ImageFilter
@@ -18,15 +18,15 @@ def para(d, cx, cy, hw, hh, sk, col):
     d.polygon(pts, fill=col)
 
 
-def main(out, note=False):
+def main(out, note=False, glow_line=False):
     img = Image.new('RGB', (S, S), (4, 6, 10))
     glow = Image.new('RGB', (S, S), (0, 0, 0))
     gd = ImageDraw.Draw(glow)
     gd.ellipse([S * 0.18, S * 0.2, S * 0.82, S * 0.84], fill=(10, 36, 82))
     img = Image.blend(img, glow.filter(ImageFilter.GaussianBlur(70)), 0.9)
     d = ImageDraw.Draw(img)
-    cx, cy = S / 2, S / 2 + (-14 if note else 0)
-    H = S * 0.30 if not note else S * 0.26        # half height
+    cx, cy = S / 2, S / 2 + (-14 if note or glow_line else 0)
+    H = S * 0.30 if not (note or glow_line) else S * 0.26        # half height
     sk = 0.2
     sw, gx = H * 0.17, H * 0.46
     para(d, cx - gx, cy, sw, H, sk, WHITE)
@@ -37,6 +37,13 @@ def main(out, note=False):
         return (cx + x - y * sk, cy + y)
     pts = [P(-half, -bh - (-half) * rise), P(half, -bh - half * rise), P(half, bh - half * rise), P(-half, bh - (-half) * rise)]
     d.polygon(pts, fill=BLUE)
+    if glow_line:
+        # Hazway Ambient: a line of light under the H, through the colours
+        import colorsys
+        y0, x0, w = int(cy + H + S * 0.07), int(S * 0.16), int(S * 0.68)
+        for x in range(w):
+            c = tuple(int(v * 255) for v in colorsys.hsv_to_rgb((0.55 + 0.75 * x / w) % 1, 0.9, 1))
+            d.line([x0 + x, y0, x0 + x, y0 + S * 0.035], fill=c)
     if note:
         # Hazway Music: a small note under the H
         y0 = cy + H + S * 0.07
@@ -48,4 +55,4 @@ def main(out, note=False):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1], '--note' in sys.argv)
+    main(sys.argv[1], '--note' in sys.argv, '--glow' in sys.argv)
