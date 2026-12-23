@@ -3,10 +3,10 @@
  * nowplaying.js - what the car itself shows as playing (BMW's HmiMediaState, front screen: Spotify or any other app
  * over CarPlay, Android Auto, Bluetooth or USB): title, artist and the track's position.
  *
- * playerMetadata: two lines, each tagged TITLE / ARTIST / ALBUM (or three rows of text); trackProgress: elapsed and
- * total (seconds or milliseconds). The same decoding as Hazway Cluster's (shared/hud.js _mediaFeed).
+ * Which text is the song: shared/song.js, the same for Hazway Cluster. trackProgress: elapsed and total (seconds or
+ * milliseconds).
  */
-const TYPES = { 1: 'ARTIST', 2: 'ALBUM', 3: 'TITLE' };
+const { Song } = require('./song');
 
 function clean(v) { return String(v === undefined || v === null ? '' : v).replace(/\s+/g, ' ').trim(); }
 
@@ -23,7 +23,7 @@ class NowPlaying {
         this.log = log;
         this.title = ''; this.artist = ''; this.album = '';
         this.elapsed = 0; this.total = 0; this.at = 0; this.moved = 0;
-        this.logged = 0;
+        this.logged = {}; this.song = new Song(); this.noTitle = false; this.id = '';
         this.listeners = [];
     }
     onChange(fn) { this.listeners.push(fn); }
@@ -32,26 +32,9 @@ class NowPlaying {
     feed(kind, v) {
         if (!v || typeof v !== 'object') return;
         if (v.sink !== undefined && v.sink !== 0 && v.sink !== 'FRONT') return;
-        if (this.logged < 8 && this.log) { this.logged++; this.log.info('media ' + kind + ': ' + JSON.stringify(v).slice(0, 300)); }
-        if (kind === 'meta') {
-            const type = (t) => TYPES[t] || String(t || '').toUpperCase();
-            const lines = [[clean(v.firstLineText), type(v.firstLineType)], [clean(v.secondLineText), type(v.secondLineType)]];
-            let title = '', artist = '', album = '';
-            lines.forEach(([t, k]) => {
-                if (!t) return;
-                if (k === 'TITLE' && !title) title = t; else if (k === 'ARTIST' && !artist) artist = t; else if (k === 'ALBUM' && !album) album = t;
-            });
-            if (!title) title = (lines.find(([t, k]) => t && k !== 'ARTIST' && t !== artist) || [''])[0];
-            if (!artist) artist = (lines.find(([t]) => t && t !== title && t !== album) || [''])[0];
-            if (!title && v.threeRowText) {
-                const rows = String(v.threeRowText).split(/[\r\n]+/).map(clean).filter(Boolean);
-                title = rows[0] || ''; artist = rows[1] || ''; album = rows[2] || '';
-            }
-            const changed = title !== this.title || artist !== this.artist;
-            if (changed) { this.elapsed = 0; this.total = 0; this.moved = 0; this.at = Date.now(); }
-            this.title = title; this.artist = artist; this.album = album;
-            if (changed) this._changed();
-        } else {
+        this.logged[kind] = (this.logged[kind] || 0) + 1;
+        if (this.logged[kind] <= 4 && this.log) { this.log.info('media ' + kind + ': ' + JSON.stringify(v).slice(0, 300)); }
+        if (kind === 'meta') { this.song.setLines(v); this.name(); } else if (kind === 'menu') { this.song.setMenu(v); this.name(); } else {
             const e = Number(v.elapsed), t = Number(v.total);
             if (!isFinite(e) || !isFinite(t) || v.hasProgress === false) { this.total = 0; return; }
             const k = t > 10800 ? 1000 : 1;      // a total over 3 hours in seconds is unlikely: milliseconds
@@ -60,6 +43,17 @@ class NowPlaying {
             this.elapsed = e / k; this.total = t / k; this.at = Date.now();
             if (!was && this.total) this._changed();       // the length is known now: lyrics can be looked up by it
         }
+    }
+
+    /** The song's name again, after any source said something. */
+    name() {
+        const s = this.song.now(), id = this.song.id();
+        if (s.title === this.title && s.artist === this.artist) return;
+        // a new song starts its clock again; a better name for the same one does not
+        if (id !== this.id) { this.elapsed = 0; this.total = 0; this.moved = 0; this.at = Date.now(); this.id = id; }
+        this.title = s.title; this.artist = s.artist; this.album = s.album; this.noTitle = !!s.noTitle;
+        if (this.log && (this.named = (this.named || 0) + 1) <= 12) this.log.info('song: "' + s.title + '" by "' + s.artist + '", from ' + (this.song.from || 'nothing'));
+        this._changed();
     }
 
     on() { return !!this.title; }

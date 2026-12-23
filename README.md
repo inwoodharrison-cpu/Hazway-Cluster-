@@ -11,7 +11,7 @@ An original design, not a copy of any BMW cluster:
 - **Middle:** the Hazway H, large,, with a road running into it. The road's centre dashes move with your speed.
 - **Speed and gear:** on one row either side of the logo, the same size: the speed in mph on the left with a blue line under it that fills with speed, the gear on the right with a matching line that fills with the revs and the drive mode (COMFORT, SPORT ...) under it.
 - **Bottom:** a rising wedge of rev segments, 0 to 8000 rpm: Portimao Blue, white in the shift zone, red past the redline.
-- **Now playing:** the song title and artist in the middle, on both layouts, from whatever the car itself shows as playing (Spotify or any app over CarPlay or Bluetooth). There's room for long names in full; only a very long one drops to a smaller size and, past that, ends in "...". Empty when nothing plays; it never touches the rev bars.
+- **Now playing:** the song title and artist in the middle, on both layouts, from whatever the car itself shows as playing (Spotify or any app over CarPlay or Bluetooth). There's room for long names in full; only a very long one drops to a smaller size and, past that, ends in "...". Empty when nothing plays; it never touches the rev bars. Where the car gives only the artist and the album, the title is taken from the phone itself or the media tile, never the album in its place.
 - **Far sides:** slim fuel (left) and oil temperature (right) bars. Low fuel and hot oil turn red; cold oil is blue.
 - **Bottom strip:** the clock, the range in miles and the outside temperature. BMW's own gear letter and warning lights stay visible.
 - **Font:** Outfit, a clean geometric typeface. **Colours:** black, white and Portimao Blue.
@@ -30,15 +30,15 @@ Two rev brackets after BMW's M view, with the Hazway H in the middle. Pick it on
 
 <p align="center"><img src="docs/images/hazway-m-sport-plus.png" width="900" alt="Hazway M in Sport Plus at the shift point"></p>
 
-- **Eight outline colours:** blue, red, yellow, green, orange, purple, ice and white. White in Comfort and red in Sport Plus, or always your colour (Settings).
+- **Eight outline colours:** blue, red, yellow, green, orange, purple, ice and white. Tap the design on the Themes page, then tap a colour beside it. Your colour stays in every mode and turns red in Sport Plus (Settings can turn that off, or make Comfort white).
 - **Sport Plus** widens the brackets and clears the sides away. At the shift point the outline and the gear light up red.
 - **Phone map** (with Maps on cluster): the brackets run out to the sides and the map fills the screen behind them.
-- **After dark** it dims. **Cabin lights:** choose *Match My Cluster* in Hazway Ambient and they follow its colour.
+- **After dark** it dims. **Cabin lights:** with Hazway Ambient on, they change to the colour you pick on the dash, by themselves. Picking a look in Hazway Ambient takes over until your next pick on the dash (its setting *Match the dash* turns this off).
 - Tyre pressures and temperatures, oil, fuel, now playing, clock, range, outside temperature.
 
 ### Neon, GT, Classic and Curve
 
-Drawn live by the display like Hazway M, each in the same eight colours (Settings), with a start-up sweep, shift lights, the phone map, dimming after dark and cabin lights that match. A tap on one picks it for every drive mode.
+Drawn live by the display like Hazway M, each in the same eight colours (buttons beside the design), with a start-up sweep, shift lights, the phone map, dimming after dark and cabin lights that match. A tap on one picks it for every drive mode.
 
 <p align="center"><img src="docs/images/hazway-neon.png" width="900" alt="Hazway Neon"></p>
 
@@ -57,6 +57,8 @@ Drawn live by the display like Hazway M, each in the same eight colours (Setting
 **Curve** - two long blades of light at the edges and a road at night that moves with your speed.
 
 #### All eight colours
+
+<p align="center"><img src="docs/images/hazway-theme-page.png" width="900" alt="The Themes page: tap a design, then a colour"></p>
 
 <p align="center"><img src="docs/images/hazway-m-colours.jpg" width="900" alt="Hazway M in eight colours"></p>
 

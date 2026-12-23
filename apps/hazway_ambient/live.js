@@ -5,6 +5,7 @@
  * Only listens: nothing is ever sent to the car from here. Every value eased, so the light glides and never flickers.
  */
 const fs = require('fs');
+const path = require('path');
 const S = require('./scenes');
 
 const EVERY_MS = 250;
@@ -22,8 +23,10 @@ const num = (x, bad) => (typeof x === 'number' && isFinite(x) && x < bad ? x : n
 function clusterPalette(c) {
     const k = c && Array.isArray(c.colour) && c.colour.length === 3 && c.colour.every((v) => typeof v === 'number' && v >= 0 && v <= 255) ? c.colour : null;
     if (!k) return (c && THEMES[c.name] ? THEMES[c.name] : THEMES.hazway).map(rgb);
-    if (Math.min(k[0], k[1], k[2]) > 200) return [[255, 236, 214], [255, 228, 198], [255, 244, 230]];
-    return [k, k.map((v) => Math.round(v * 0.72)), k];
+    if (Math.min(k[0], k[1], k[2]) > 200) return [[255, 236, 214], [255, 236, 214], [255, 236, 214]];
+    // one steady colour, a little purer than on the screen: LEDs look paler
+    const lo = Math.min(k[0], k[1], k[2]) * 0.8, mx = Math.max(k[0], k[1], k[2]) - lo, c1 = k.map((v) => Math.round((v - lo) * 255 / mx));
+    return [c1, c1, c1];
 }
 
 /** A cover's colour as a palette for the lights: itself at full strength, and its neighbours. */
@@ -57,13 +60,34 @@ class Live {
         return this;
     }
     speed(kmh) { this.now.speed = kmh; }
+    /** What the cluster last said (the newer of /tmp and its data folder), looked at once a second. */
+    dash() {
+        const now = Date.now();
+        if (now - (this.dashAt || 0) < 900) return this.said;
+        this.dashAt = now;
+        if (!this.other && this.dataDir && now - (this.scanAt || 0) > 30000) {
+            this.scanAt = now;
+            try {
+                const up = path.resolve(this.dataDir, '..', '..');
+                fs.readdirSync(up).forEach((d) => { const f = path.join(up, d, 'data', 'hazway-look.json'); if (fs.existsSync(f)) this.other = f; });
+            } catch (e) { /* not allowed: /tmp only */ }
+        }
+        let best = null;
+        [this.files[1], this.other].forEach((f) => { try { const m = f && fs.statSync(f).mtimeMs; if (m && (!best || m > best.m)) best = { f, m }; } catch (e) { /* none */ } });
+        const c = best && read(best.f);
+        if (c) {
+            this.said = c;
+            if (c.pick && c.pick !== this.picked) { this.picked = c.pick; if (this.onPick) this.onPick(c.pick); }
+        }
+        return this.said;
+    }
     /** The files only while a look needs them; the values eased toward the car's. */
     tick() {
-        const need = this.need ? this.need() : null;
+        const said = this.dash(), need = this.need ? this.need() : null;
         if (!need) return;
         if (this.n++ % 8 === 0) {
             if (need === 'music') { const m = read(this.files[0]); this.music = m && m.playing && m.tint && Date.now() - m.written < FRESH_MS ? musicPalette(m.tint) : null; }
-            if (need === 'cluster') { const c = read(this.files[1]); this.cluster = clusterPalette(c); }
+            if (need === 'cluster') this.cluster = clusterPalette(said || this.lastDash);
         }
         const e = this.eased;
         ['rpm', 'speed', 'gLat', 'engine', 'outside'].forEach((k) => { const v = this.now[k]; if (v === undefined) return; e[k] = e[k] === undefined ? v : e[k] + (v - e[k]) * 0.3; });

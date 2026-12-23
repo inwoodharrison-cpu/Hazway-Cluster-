@@ -2,13 +2,14 @@
   "id": "hazway_cluster",
   "title": "Hazway Cluster",
   "description": "Hazway: seven original instrument clusters with the Hazway logo, for iDrive 7 (MGU). Hazway and Hazway Track in black, white and Portimao Blue, and five drawn live by the display, each in eight colours: Hazway M (two rev brackets after the M view, changing with the drive mode), Neon (one tube of light round each side), GT (a big rev ring), Classic (round dials in polished rings) and Curve (two blades of light and a road at night). A phone map, shift lights, now playing, dimming after dark, a start-up sweep, and cabin lights that follow the colour (Hazway Ambient).",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "vendor": "custom",
   "loggingId": "HZC1",
   "autostart": true,
   "iconGlyph": "HZW",
   "shared": [
     "hud.js",
+    "song.js",
     "hud_text.js",
     "hud_data.js",
     "hud_themes.js",
@@ -80,9 +81,15 @@
       "controlDisplayMSystems": "rs",
       "_optional": "S or M next to the gear; controlDisplayMSystems: an M car's drive mode (issue #8)"
     },
+    "de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer": {
+      "_optional": "the song's own title from the phone, where the screen shows only the artist and the album",
+      "_instances": "*",
+      "currentItemMetadata": "rs"
+    },
     "de.bmw.infotainment.hmi.hmimediastate.HmiMediaState": {
       "_instances": "HMI_CID",
       "playerMetadata": "rs",
+      "mainMenuMetadata": "rs",
       "trackProgress": "rs",
       "_optional": "now playing (title, artist, progress) in the Vector theme's music panel"
     },
@@ -573,9 +580,15 @@
     },
     {
       "key": "mModes",
-      "label": "Hazway M: white in Comfort, red in Sport Plus",
+      "label": "Hazway M: red in Sport Plus",
       "type": "bool",
       "default": true
+    },
+    {
+      "key": "mComfort",
+      "label": "Hazway M: white in Comfort",
+      "type": "bool",
+      "default": false
     },
     {
       "key": "mNight",

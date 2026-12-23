@@ -2,7 +2,7 @@
   "id": "hazway_ambient",
   "title": "Hazway Ambient",
   "description": "Hazway Ambient: the cabin's ambient light in 120 colours or any you mix, 50 animated looks, 10 that follow the car (revs, speed, corners, engine warm-up, weather, music, your Hazway Cluster theme), a maker for your own animations, and a look of its own for each driving mode and the night, in the Hazway style.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "vendor": "custom",
   "loggingId": "HZA1",
   "iconGlyph": "HZA",
@@ -90,6 +90,12 @@
     }
   ],
   "settings": [
+    {
+      "key": "matchCluster",
+      "label": "Match the dash: a colour picked there lights the cabin too",
+      "type": "bool",
+      "default": true
+    },
     {
       "key": "follow",
       "label": "Look by driving mode",

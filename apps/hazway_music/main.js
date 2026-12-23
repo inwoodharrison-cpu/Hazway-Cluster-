@@ -29,9 +29,11 @@ class App {
         extra[MEDIA_IF] = {
             $instance: 'HMI_CID',
             playerMetadata: (v) => this.media.feed('meta', v),
+            mainMenuMetadata: (v) => this.media.feed('menu', v),
             trackProgress: (v) => this.media.feed('progress', v),
         };
         this.car = new Car(ctx, ['speed'], extra);
+        this.media.song.listen(ctx.signals, ctx.log, () => this.media.name());
         this.page = new Page(this);
         this.share = new Share(ctx.dataDir, ctx.log);
         const kick = () => this.page.kick();
@@ -56,7 +58,7 @@ class App {
         if (s && (s.playing || !this.media.on() || sameSong(s, this.media))) return Object.assign({ source: 'spotify' }, s);
         if (!this.media.on()) return s ? Object.assign({ source: 'spotify' }, s) : null;
         const pos = this.media.position();
-        return { source: 'car', title: this.media.title, artist: this.media.artist, album: this.media.album, duration: this.media.total, position: pos || 0, playing: this.media.playing(), art: null };
+        return { source: 'car', title: this.media.title, artist: this.media.artist, album: this.media.album, duration: this.media.total, position: pos || 0, playing: this.media.playing(), art: null, noTitle: this.media.noTitle };
     }
 
     _want() {
@@ -64,7 +66,7 @@ class App {
         const key = c ? c.title + '|' + c.artist + '|' + Math.round(c.duration || 0) : null;
         if (key === this.lastKey) return;
         this.lastKey = key;
-        if (!c) this.lyrics.want(null); else this.lyrics.want(c.title, c.artist, c.album, c.duration);
+        if (!c || c.noTitle) this.lyrics.want(null); else this.lyrics.want(c.title, c.artist, c.album, c.duration);
     }
 
     /** Spotify's player every 2.5 s while linked (10 s while nothing plays there), and the lyrics' song kept current. */

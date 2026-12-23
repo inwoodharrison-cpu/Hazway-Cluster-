@@ -245,6 +245,7 @@ class Lyrics {
     async _fetch(w, upgrade) {
         const quiet = (name) => (e) => { if (e.offline) throw e; this.log.info('lyrics: ' + name + ' ' + (e.message || e)); return null; };
         const neP = this._netease(w).catch(quiet('NetEase'));
+        neP.catch(() => { /* offline: told by the wait below, or by LRCLIB first */ });
         const lr = await this._lrclib(w).catch(quiet('LRCLIB'));
         if (lr && lr.status === 'instrumental') return lr;
         if (lr && lr.status === 'synced' && lr.exact) {
@@ -280,6 +281,7 @@ class Lyrics {
             if (e.offline || e.retryAfter) throw e;
             return [];
         });
+        searchP.catch(() => { /* offline: exactP said so first */ });
         const exactHit = await exactP;
         if (exactHit && (exactHit.syncedLyrics || exactHit.instrumental)) return this._lrRec(exactHit, true);
         if (light) return exactHit ? this._lrRec(exactHit, true) : null;

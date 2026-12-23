@@ -295,6 +295,7 @@ const holidays = require('./holidays');
 const VehicleState = require('./vehicle_state');    // the switch-off guard: no new layer while the car switches off
 const ShiftCue = require('./shift_cue');            // the count-in shift lights (setting "shiftCue")
 const smartTemps = require('./smart_temps');        // "showWhen": "abnormal", temperature colours, slot bumping
+const { Song, same: sameSong } = require('./song');        // which of the head unit's texts is the song
 const hudHoliday = require('./hud_holiday');
 const DemoShow = require('./demo_script');
 const Garland = require('./garland');               // the holiday light string (widget type "garland")
@@ -334,7 +335,7 @@ const TYRE_CORNERS = ['FL', 'FR', 'RL', 'RR'];
 // the HUD's place (the page's Position tab): settings that move / scale the layers already there, no rebuild
 const PLACE_KEYS = ['hudX', 'hudY', 'hudScale'];
 // settings that only change what a text shows (the next tick paints it), no rebuild
-const LIVE_KEYS = ['mColour', 'nColour', 'gColour', 'cColour', 'vColour', 'mModes', 'mNight', 'lyricsCluster', 'warnOil', 'warnCoolant', 'warnBoost', 'badge', 'badgeBMW', 'gFlipLat', 'gFlipLong', 'gRange', 'gTrail'];
+const LIVE_KEYS = ['mColour', 'nColour', 'gColour', 'cColour', 'vColour', 'mModes', 'mComfort', 'mNight', 'lyricsCluster', 'warnOil', 'warnCoolant', 'warnBoost', 'badge', 'badgeBMW', 'gFlipLat', 'gFlipLong', 'gRange', 'gTrail'];
 // g (after cauliflowermossgrape's G-Force, MIT, idea only): a sample over G_BAD is a bad reading, not a corner;
 // the rest are averaged over G_AVG_MS so kerbs and potholes don't throw the dot about
 const G_BAD = 3;
@@ -366,7 +367,6 @@ const MVIEW_RPM = 8000;            // the M view theme's rev scale: 0..8
 const MVIEW_SPEED = { us: 200, metric: 330 };
 const VDASH_RPM = 8000;            // the Vector theme's rev counter: 0..8
 const MEDIA_IF = 'de.bmw.infotainment.hmi.hmimediastate.HmiMediaState';   // the head unit's now playing (front)
-const MEDIA_TYPES = { 1: 'ARTIST', 2: 'ALBUM', 3: 'TITLE' };
 /** A song's text for the baked fonts: accents dropped, curly quotes and dashes made plain, the rest left out. */
 function mediaText(v) {
     let t = String(v === undefined || v === null ? '' : v);
@@ -414,6 +414,7 @@ const LOOK_DIR = '/tmp/hazway-cluster';
 const ART_BAND = 200 * 1024, ART_GAP_MS = 110;
 const ART_LAYOUTS = ['hazway_m', 'hazway_neon', 'hazway_gt', 'hazway_classic', 'hazway_curve'];
 const ART_COLOUR = { hazway_m: 'mColour', hazway_neon: 'nColour', hazway_gt: 'gColour', hazway_classic: 'cColour', hazway_curve: 'vColour' };   // each one's colour setting
+const LOOK_KEYS = Object.keys(ART_COLOUR).map((k) => ART_COLOUR[k]).concat(['hudLayout', 'inComfort', 'inSport', 'inEco']);
 const isArt = (n) => ART_LAYOUTS.indexOf(n) >= 0;
 // Hazway M: the outline's colours (setting "mColour"), and how long each glide takes (ms)
 const M_COLOURS = { white: [242, 245, 250], blue: [34, 116, 255], red: [255, 36, 30], yellow: [255, 204, 0], green: [14, 200, 106], orange: [255, 108, 12], purple: [146, 80, 255], ice: [90, 212, 255] };
@@ -664,6 +665,8 @@ class HudApp {
         this._setupVehicleData();
         this.layouts.onChange(() => this._rebuild());
         ctx.settings.onChange((key) => {
+            // a design or colour picked by the driver: Hazway Ambient turns the cabin to it (_sayLook)
+            if (LOOK_KEYS.indexOf(key) >= 0) this.pickAt = Date.now();
             // a theme or layout picked anywhere (the page asks first, the kit's All settings list doesn't): no longer stepping aside
             if (['hudLayout', 'inComfort', 'inSport', 'inEco', 'inHybrid', 'inElectric', 'byMode'].indexOf(key) >= 0 && this.screen.yielded) this.screen.release();
             if (PLACE_KEYS.indexOf(key) >= 0) this._guard('place', () => this._place());
@@ -895,12 +898,15 @@ class HudApp {
         // now playing (the Vector layouts' music panel): the head unit's own media state, front screen only. Optional
         // (app.json): not every unit may have it, and whether CarPlay fills it is not known yet. Added last, so the
         // one-at-a-time SOME/IP setup (signals.js) reaches every vehicle signal before it, whatever this one does
+        this.song = new Song();
         extra[MEDIA_IF] = {
             $instance: 'HMI_CID',        // the front screen (the unit names its instances; there is no "1")
             playerMetadata: (v) => this._mediaFeed('meta', v),
+            mainMenuMetadata: (v) => this._mediaFeed('menu', v),
             trackProgress: (v) => this._mediaFeed('progress', v),
         };
         this.car = new Car(this.ctx, ['rpm', 'speed', 'temps', 'accel', 'gear', 'torque'], extra);
+        this.song.listen(this.ctx.signals, this.log, () => this._guard('song', () => this._songNow()));
         // "Play demo": this.car becomes the show's stand-in (the car's own data unless the show plays)
         this.demo = new DemoShow(this.car, this._demoHooks(), this.log);
         this.car = this.demo.car;
@@ -1383,7 +1389,7 @@ class HudApp {
     /** What Hazway M should look like now: colour, Sport Plus or not, brightness, the setup bars' levels. */
     _mWant() {
         const m = this.driveMode, plus = m === 'sport' && this.driveVariant === 'plus', isM = this.activeName === 'hazway_m', modes = isM && this.setting('mModes') !== false, own = (this.activeName === 'hazway_neon' ? M_VIVID : M_COLOURS)[this.setting(ART_COLOUR[this.activeName] || 'mColour')] || M_COLOURS.blue;
-        const col = !modes || !m ? own : plus ? M_COLOURS.red : m === 'sport' ? own : M_COLOURS.white;
+        const col = plus && modes ? M_COLOURS.red : isM && m && m !== 'sport' && this.setting('mComfort') === true ? M_COLOURS.white : own;
         const s = this._setup() || {}, lv = (k) => SETUP_LEVEL[s[k]] || 0;
         const night = this.setting('mNight') !== false && sun.isNight(Date.now(), ...this._sunPlace());
         return { col, plus: plus && modes ? 1 : 0, dim: night ? M_NIGHT : 1, set: [lv('engine'), lv('gearbox'), lv('steering'), lv('chassis')] };
@@ -1393,13 +1399,18 @@ class HudApp {
     _sayLook(col) {
         const name = this.activeName;
         if (!name || name === 'off') return;
-        const rec = JSON.stringify(col ? { name, colour: col } : { name });
+        const o = { name };
+        if (col) o.colour = col;
+        if (this.pickAt) o.pick = this.pickAt;          // when the driver last picked one
+        const rec = JSON.stringify(o);
         if (rec === this.lookSaid) return;
         this.lookSaid = rec;
         try {
             if (!fs.existsSync(LOOK_DIR)) { fs.mkdirSync(LOOK_DIR); try { fs.chmodSync(LOOK_DIR, 0o777); } catch (e) { /* fine */ } }
-            fs.writeFileSync(LOOK_DIR + '/look.tmp', rec); fs.renameSync(LOOK_DIR + '/look.tmp', LOOK_DIR + '/look.json');
+            fs.writeFileSync(LOOK_DIR + '/look.tmp', rec); try { fs.chmodSync(LOOK_DIR + '/look.tmp', 0o644); } catch (e) { /* fine */ } fs.renameSync(LOOK_DIR + '/look.tmp', LOOK_DIR + '/look.json');
         } catch (e) { this.log.info('look: ' + e.message); }
+        // and in our data folder, where /tmp isn't shared between apps
+        try { fs.writeFileSync(path.join(this.ctx.dataDir || '.', 'hazway-look.json'), rec); } catch (e) { /* the other one does */ }
     }
 
     /** Whether a part of Hazway M ("when") shows now: "info" (all of it, after the start-up), "side", "centre", "plate". */
@@ -2934,30 +2945,18 @@ class HudApp {
     _holeRadius(w) { return isNum(w.holeRadius) ? w.holeRadius : 28; }
 
     /**
-     * Now playing from HmiMediaState: playerMetadata (two lines, each tagged TITLE / ARTIST / ALBUM, or three rows)
-     * and trackProgress (elapsed, total). Only the front screen's (sink FRONT). The first few values are logged, so a
+     * Now playing from HmiMediaState: playerMetadata and mainMenuMetadata (its texts: song.js works out which is the
+     * song) and trackProgress (elapsed, total). Only the front screen's (sink FRONT). The first few values are logged, so a
      * car's log shows what it really sends (the time unit, which source fills it).
      */
     _mediaFeed(kind, v) {
         if (!v || typeof v !== 'object') return;
         if (v.sink !== undefined && v.sink !== 0 && v.sink !== 'FRONT') return;
         const m = this.media || (this.media = { title: '', artist: '', elapsed: 0, total: 0, at: 0, moved: 0 });
-        this.mediaLogged = (this.mediaLogged || 0) + 1;
-        if (this.mediaLogged <= 6) this.log.info('media ' + kind + ': ' + JSON.stringify(v).slice(0, 300));
-        if (kind === 'meta') {
-            const type = (t) => MEDIA_TYPES[t] || String(t || '').toUpperCase();
-            const lines = [[mediaText(v.firstLineText), type(v.firstLineType)], [mediaText(v.secondLineText), type(v.secondLineType)]];
-            let title = '', artist = '';
-            lines.forEach(([t, k]) => { if (!t) return; if (k === 'TITLE' && !title) title = t; else if (k === 'ARTIST' && !artist) artist = t; });
-            if (!title) title = (lines.find(([t, k]) => t && k !== 'ARTIST' && t !== artist) || [''])[0];
-            if (!artist) artist = (lines.find(([t]) => t && t !== title) || [''])[0];
-            if (!title && v.threeRowText) {
-                const rows = String(v.threeRowText).split(/[\r\n]+/).map(mediaText).filter(Boolean);
-                title = rows[0] || ''; artist = rows[1] || '';
-            }
-            if (title !== m.title || artist !== m.artist) { m.elapsed = 0; m.total = 0; m.moved = 0; }
-            m.title = title; m.artist = artist;
-        } else {
+        const seen = this.mediaLogged || (this.mediaLogged = {});
+        seen[kind] = (seen[kind] || 0) + 1;
+        if (seen[kind] <= 3) this.log.info('media ' + kind + ': ' + JSON.stringify(v).slice(0, 300));
+        if (kind === 'meta') { this.song.setLines(v); this._songNow(); } else if (kind === 'menu') { this.song.setMenu(v); this._songNow(); } else {
             const e = Number(v.elapsed), t = Number(v.total);
             if (!isFinite(e) || !isFinite(t) || v.hasProgress === false) { m.total = 0; return; }
             // milliseconds or seconds: a track over ~3 hours in seconds is unlikely, so a big total is ms
@@ -2967,10 +2966,33 @@ class HudApp {
         }
     }
 
+    /**
+     * The song's name and artist, from every source (song.js). Where the car itself does not name the song, Hazway Music
+     * with Spotify linked does, when it is about the same artist.
+     */
+    _songNow() {
+        const m = this.media, s = this.song.now(), r = m && s.title ? lyricRecord(this.ctx.dataDir) : null;
+        if (!m) return;
+        if (r && r.source === 'spotify' && r.playing && Date.now() - (r.written || 0) < 10 * 60000 && r.title) {
+            const byArtist = !s.noTitle || this.song.hasArtist(), who = s.noTitle ? s.title : s.artist;
+            const same = byArtist ? sameSong(who, r.artist) : sameSong(s.title, r.album);
+            if (same && (s.noTitle || (!sameSong(s.title, r.title) && sameSong(s.title, r.album)))) {
+                s.title = r.title; s.artist = r.artist; s.noTitle = false; this.song.from = 'Spotify';
+            }
+        }
+        const title = mediaText(s.title), artist = mediaText(s.artist);
+        if (title === m.title && artist === m.artist) return;
+        // a new song starts its clock again; a better name for the same one does not
+        const id = this.song.id();
+        if (id !== m.id) { m.elapsed = 0; m.total = 0; m.moved = 0; m.id = id; }
+        m.title = title; m.artist = artist; m.noTitle = !!s.noTitle;
+        if ((this.songLogged = (this.songLogged || 0) + 1) <= 12) this.log.info('song: "' + title + '" by "' + artist + '", from ' + (this.song.from || 'nothing'));
+    }
+
     /** Hazway Music's line being sung for the song playing here, '' without one (an instrumental gap, other song). */
     _lyricLine() {
         const r = lyricRecord(this.ctx.dataDir);
-        if (!r || !r.lines || !r.lines.length || Date.now() - (r.written || 0) > 15 * 60000) return '';
+        if (!r || this.media.noTitle || !r.lines || !r.lines.length || Date.now() - (r.written || 0) > 15 * 60000) return '';
         const a = lyricKey(r.title), b = lyricKey(this.media.title);
         if (!a || !b || !(a === b || (Math.min(a.length, b.length) >= 4 && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0)))) return '';
         const t = r.pos + (r.playing ? (Date.now() - r.at) / 1000 : 0) + (r.offset || 0) + LYRIC_LEAD;
@@ -3029,7 +3051,7 @@ class HudApp {
         this.vstate.check();
         this._smoothRpm(now);
         this._cueTick(now);
-        if (now - (this.bumpAt || 0) >= 1000) { this.bumpAt = now; smartTemps.bumpTick(this); }
+        if (now - (this.bumpAt || 0) >= 1000) { this.bumpAt = now; smartTemps.bumpTick(this); this._songNow(); }
         // the 0-60 timer only on the car's own data (the demo drive would set a best time)
         if (!this.car.data().demo) this.runs.update(this.car.data().speed, now, this.setting('units') === 'us' ? 'us' : 'metric');
         this._trip(now);

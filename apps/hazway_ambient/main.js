@@ -51,6 +51,8 @@ async function background(bg) {
     sync();
     control.start();
     const live = new Live({ signals, log });
+    live.dataDir = bg.dataDir; live.lastDash = settings.get('dashSaid');
+    live.onPick = (stamp) => { settings.set('dashSaid', live.said); control.dashPick(stamp); };
     live.need = () => { const l = control.target().look; return l && S.REACT.indexOf(l.kind) >= 0 ? l.kind : null; };
     live.start();
     lights.on('change', () => ambient.inventory(lights.state));
@@ -116,7 +118,7 @@ async function background(bg) {
         if (key === 'vary') { control.shuffle(); control.apply(); }
         if (key === 'dayOff') control.apply();
         if (key === 'decorWith') { S.setDecor(settings.get('decorWith')); lights.redraw(); }
-        if (key === 'follow') control.apply();
+        if (key === 'follow' || key === 'matchCluster') control.apply();
         if (['turnGlow', 'doorRed', 'drive', 'footwellDoor'].indexOf(key) >= 0) control.signals();
     });
 

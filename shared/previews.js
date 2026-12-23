@@ -33,4 +33,29 @@ function get(name, size) {
     return out;
 }
 
-module.exports = { get };
+/**
+ * A drawn design's picture (made in blue) in another colour: every bluish pixel keeps its light and how strong its colour is.
+ * keep: [x0, y0, x1, y1] parts (0..1 of the picture) left as they are (Hazway M's blue car). Made once per colour, then kept.
+ */
+function tinted(name, size, rgb, keep) {
+    const key = name + ':' + size + ':' + rgb.join();
+    if (cache[key] !== undefined) return cache[key];
+    let out = null;
+    try {
+        const p = (data.json('previews/' + name + '.json') || {})[size], px = zlib.inflateSync(Buffer.from(p.z, 'base64')), T = Math.max(rgb[0], rgb[1], rgb[2]);
+        const kx0 = keep ? keep[0] * p.w : -1, ky0 = keep ? keep[1] * p.h : -1, kx1 = keep ? keep[2] * p.w : -1, ky1 = keep ? keep[3] * p.h : -1;
+        for (let y = 0, i = 0; y < p.h; y++) for (let x = 0; x < p.w; x++, i += 4) {
+            const r = px[i], g = px[i + 1], b = px[i + 2], lo = Math.min(r, g, b);
+            if (b - lo < 6 || b < g || b < r || r > g + 12 || (x > kx0 && x < kx1 && y > ky0 && y < ky1)) continue;
+            const s = Math.min(1, (b - lo) / b / 0.87);          // how blue: 1 the pure colour, 0 white
+            for (let k = 0; k < 3; k++) px[i + k] = Math.round(b * (1 - s + s * rgb[k] / T));
+        }
+        const id = BASE + next++;
+        rec.setImage(id, p.w, p.h, px);
+        out = { id, w: p.w, h: p.h };
+    } catch (e) { out = null; }
+    cache[key] = out;
+    return out;
+}
+
+module.exports = { get, tinted };

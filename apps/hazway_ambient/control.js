@@ -62,10 +62,24 @@ class Control {
      *  look of its own, else the driving mode. */
     modeKey() { return [this._m, this._sub].find((k) => k && (this.modeLook(k) || this.modeOriginal(k))) || this._mode; }
 
+    /** The cabin follows the dash: from a colour or design picked there until a look is picked here. */
+    dashOn() { return this.settings.get('matchCluster') !== false && this.settings.get('dashOn') === true; }
+    /** A colour or design picked on the cluster (stamp: when; each counts once). */
+    dashPick(stamp) {
+        if (this.settings.get('matchCluster') === false || this.settings.get('dashPick') === stamp) return;
+        this.settings.set('dashPick', stamp);
+        this.settings.set('dashOn', true);
+        this.settings.set('on', true);
+        this.log.info('ambient: a colour picked on the dash, the cabin goes with it');
+        this.apply();
+    }
+    _own() { if (this.settings.get('dashOn') === true) this.settings.set('dashOn', false); }
+
     /** The look on now (null: the car's colour), and why: 'mode' or 'own'. */
     target() {
         if (this._away) return { look: null, why: 'away' };
         if (!this.on()) return { look: null, why: 'car' };
+        if (this._night || this.settings.get('dayOff') !== true) if (this.dashOn()) return { look: Object.assign(copy(Looks.make('r_cluster')), copy(this.settings.get('dashPatch'))), why: 'dash' };
         const key = this.modeKey(), follow = this.settings.get('follow') !== false && key;
         if (follow && this.modeOriginal(key)) return { look: null, why: 'mode' };
         const m = follow ? this.modeLook(key) : null;
@@ -189,6 +203,7 @@ class Control {
 
     /** By hand: change the driver's look (a part of it) and put it on. */
     setLook(patch) {
+        this._own();
         const l = patch.kind ? copy(patch) : Object.assign(this.look(), copy(patch));
         this.settings.set('look', l);
         if (!this.on()) this.settings.set('on', true);
@@ -198,7 +213,15 @@ class Control {
 
     /** What the driver sees now, changed (patch) or replaced: the driving mode's look when that is the one on -> its mode, else null. */
     change(patch) {
-        const t = this.target();
+        let t = this.target();
+        if (t.why === 'dash') {
+            // only how bright: still the dash's colour. Another colour or animation: that, and no longer the dash's
+            const same = (k) => !patch[k] || !patch[k].rgb || patch[k].rgb.join() === t.look[k].rgb.join();
+            if (!patch.kind && same('upper') && same('lower')) {
+                this.settings.set('dashPatch', Object.assign({}, this.settings.get('dashPatch'), copy(patch))); this.apply(); return null;
+            }
+            this._own(); t = this.target();
+        }
         if (t.why === 'vary') {              // picked by hand: that, and no more shuffling
             const l = patch.kind ? patch : Object.assign(t.look, copy(patch));
             this._varied = null; this.settings.set('vary', 'off'); this.setLook(l); return null;
@@ -210,10 +233,10 @@ class Control {
         return key;
     }
 
-    carColour() { this.settings.set('on', false); this.apply(); }
+    carColour() { this._own(); this.settings.set('on', false); this.apply(); }
 
     /** A driving mode's look; 'original': BMW's original colour; null: nothing picked. */
-    setModeLook(m, look) { this.settings.set('mode_' + m, look === 'original' ? look : look ? copy(look) : null); this.apply(); }
+    setModeLook(m, look) { this._own(); this.settings.set('mode_' + m, look === 'original' ? look : look ? copy(look) : null); this.apply(); }
 
     /** Saves the look in the first free place (all taken: instead of the oldest). */
     saveFav() {

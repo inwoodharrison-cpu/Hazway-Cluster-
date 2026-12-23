@@ -317,7 +317,7 @@ class Page {
         });
         const why = c.target().why, name = look ? look.name || nameOf(look.upper.rgb) || 'Your look' : 'BMW\'s own light';
         cv.text(fit(cv, name, 26, 'bold', PW - 48), PX + 24, 170, 26, C.text, f('bold'));
-        const sub = this.note() || (look ? KIND[look.kind] + (why === 'mode' ? ' · ' + MODES[c.modeKey()] : why === 'night' ? ' · Night' : why === 'vary' ? ' · Shuffle' : '') : 'Pick a colour or animation');
+        const sub = this.note() || (look ? KIND[look.kind] + (why === 'mode' ? ' · ' + MODES[c.modeKey()] : why === 'night' ? ' · Night' : why === 'vary' ? ' · Shuffle' : why === 'dash' ? ' · From your dash' : '') : 'Pick a colour or animation');
         cv.text(fit(cv, sub, 16, 'label', PW - 48), PX + 24, 194, 16, this.note() ? C.warn : C.dim, f('label'));
         if (look) {
             const b = look.upper.bright;

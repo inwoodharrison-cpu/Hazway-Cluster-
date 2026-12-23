@@ -40,6 +40,9 @@ const MODES = [['inComfort', 'Comfort'], ['inSport', 'Sport'], ['inEco', 'Eco Pr
 const PHEV_MODES = [['inHybrid', 'Hybrid'], ['inElectric', 'Electric']];
 const PHEV_KEY = { hybrid: 'inHybrid', electric: 'inElectric' };
 const MODE_KEY = { comfort: 'inComfort', sport: 'inSport', eco: 'inEco' };
+// the drawn designs: each one's colour setting, and the colours as the cluster shows them
+const DRAWN = { hazway_m: 'mColour', hazway_neon: 'nColour', hazway_gt: 'gColour', hazway_classic: 'cColour', hazway_curve: 'vColour' };
+const SWATCH = { blue: [34, 116, 255], red: [255, 36, 30], yellow: [255, 204, 0], green: [14, 200, 106], orange: [255, 108, 12], purple: [146, 80, 255], ice: [90, 212, 255], white: [242, 245, 250] };
 const TAB = {
     look: { icon: 'screen' },
     readouts: { name: 'Readouts', icon: 'lines' },
@@ -144,7 +147,7 @@ class Page {
     /** A theme's card tapped. The drawn designs (Hazway M, Neon, GT, Classic, Curve) are for every drive mode at once; any
      *  other theme ends that, and is set for the drive mode the car is in as before. */
     pickLook(v) {
-        const drawn = (n) => /^hazway_(m|neon|gt|classic|curve)$/.test(String(n));
+        const drawn = (n) => !!DRAWN[n];
         if (drawn(v)) { this.chooseLayout('hudLayout', v); return; }
         if (drawn(this.get('hudLayout'))) this.chooseLayout('hudLayout', v);
         this.chooseLayout(this.lookKey(), v);
@@ -256,8 +259,9 @@ class Page {
         const rx = px + pw + 28, rw = CR - rx;
         cv.text(this.layoutName(shown), rx, py + 32, 34, '#ffffff', { font: 'bold', literal: true });
         cv.text(this.yieldNote() || this.tag(shown), rx, py + 58, 17, this.yieldNote() ? '#e0a340' : C.dim, { literal: true });
-        const y = this.toggleRow(cv, rx, py + 72, rw, 'Change with the drive mode', 'byMode', 46);
-        if (this.get('byMode') === true) {
+        const y = DRAWN[shown] ? 0 : this.toggleRow(cv, rx, py + 72, rw, 'Change with the drive mode', 'byMode', 46);
+        if (DRAWN[shown]) this.colourKeys(cv, rx, py + 72, rw, 124, DRAWN[shown]);
+        else if (this.get('byMode') === true) {
             // five cells on a plug-in hybrid: narrower, the one the car is in lit instead of "· now"
             const now = this.nowKey(), modes = this.modes(), cw = (rw - 12 * (modes.length - 1)) / modes.length, five = modes.length > 3;
             modes.forEach((m, i) => this.modeCell(cv, rx + i * (cw + 12), y, cw, m[1] + (m[0] === now && !five ? '  ·  now' : ''), m[0], five && m[0] === now));
@@ -273,6 +277,22 @@ class Page {
             cv.text(this.layoutName(v), x + 12, yy + gh - 10, 16, '#ffffff', { font: 'bold', literal: true });
             cv.text(this.tag(v), x + gw - 12, yy + gh - 10, 13, C.dim, { align: 'right', literal: true });
             cv.target(x, yy, gw, gh, () => this.pickLook(v), 'look:' + v, 16);
+        });
+    }
+
+    /** The colours of the design showing, one big button each: a tap turns the cluster (and Hazway Ambient) to it at once. */
+    colourKeys(cv, x0, y0, w, h, key) {
+        const list = (this.item(key).options || []).map((o) => o[0]), now = this.get(key), cols = Math.ceil(list.length / 2), gap = 12;
+        const cw = (w - gap * (cols - 1)) / cols, ch = (h - gap) / 2;
+        list.forEach((v, i) => {
+            const x = x0 + (i % cols) * (cw + gap), y = y0 + Math.floor(i / cols) * (ch + gap), on = v === now, c = SWATCH[v] || SWATCH.blue;
+            const hex = '#' + c.map((n) => ('0' + n.toString(16)).slice(-2)).join('');
+            cv.card(x, y, cw, ch, 14, [[0, A(hex, on ? 0.42 : 0.16)], [1, A(hex, on ? 0.18 : 0.05)]]);
+            cv.strokeRoundRect(x, y, cw, ch, 14, on ? 3 : 1, on ? hex : A(hex, 0.45));
+            cv.circle(x + 30, y + ch / 2, 13, hex);
+            if (on) { cv.line(x + 24, y + ch / 2 + 1, x + 28.5, y + ch / 2 + 5.5, 3, '#000000'); cv.line(x + 28.5, y + ch / 2 + 5.5, x + 36.5, y + ch / 2 - 5, 3, '#000000'); }
+            cv.text(this.optLabel(key, v), x + 54, y + ch / 2 + 7, 20, '#ffffff', { font: 'bold', literal: true });
+            cv.target(x, y, cw, ch, () => this.set(key, v), 'colour:' + v, 14);
         });
     }
 
@@ -328,7 +348,8 @@ class Page {
     /** A theme's picture (black when there is none: BMW's own, or a build without previews). */
     picture(cv, name, size, x, y, w, h) {
         cv.roundRect(x, y, w, h, 10, '#000000');
-        const p = name !== 'off' && previews.get(name, size);
+        const tint = DRAWN[name] && this.item(DRAWN[name]) ? this.get(DRAWN[name]) : null;
+        const p = name !== 'off' && (tint && tint !== 'blue' && SWATCH[tint] ? previews.tinted(name, size, SWATCH[tint], name === 'hazway_m' ? [0.14, 0.32, 0.215, 0.62] : null) : previews.get(name, size));
         if (p) cv.image(p.id, x, y, w, h);
         else cv.text(name === 'off' ? "BMW's own " + this.cfg.what : this.layoutName(name), x + w / 2, y + h / 2 + 7, 18, C.dim, { align: 'center', literal: true });
         cv.strokeRoundRect(x, y, w, h, 10, 1, '#ffffff10');
