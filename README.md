@@ -120,6 +120,23 @@ It needs a Spotify app of your own (free, at developer.spotify.com, needs Premiu
 
 ## Hazway Ambient
 
+<img src="apps/hazway_arcade/icon.png" width="72" align="left" alt="Hazway Arcade icon">
+
+# Hazway Arcade
+
+Three games for when you're **parked**, on the iDrive knob or the touchscreen. Best scores are kept. No internet needed.
+
+<p align="center"><img src="docs/images/arcade-menu.png" width="900" alt="Hazway Arcade: Motorway, Deep space and Brick breaker"></p>
+
+- **Motorway:** weave through the traffic as it gets faster. Turn the knob to change lane; close passes and bolts fill the nitro, press to use it.
+- **Deep space:** waves and meteors, triple shots, shields and bombs. Three lives.
+- **Brick breaker:** the first wall is the H, five more after it.
+
+<p align="center"><img src="docs/images/arcade-motorway.png" width="900" alt="Motorway"></p>
+
+Push the knob left to pause. **It never plays while the car moves**, and there is no setting to change that. It needs the Store's Renderer. Pictures by [Kenney](https://kenney.nl) (CC0).
+
+
 <img src="apps/hazway_ambient/icon.png" width="72" align="left" alt="Hazway Ambient icon">
 
 The cabin's ambient light, the Hazway way: **120 named colours** in 12 families, a mixer for **any other colour**, and **50 animated looks** (Hazway, Aurora, Dubai Nights, Synthwave, Lava, Thunderstorm ...), each at three speeds. **Reactive** looks follow the revs, your speed, the corners, the engine warming up, the weather, the time, the album cover in Hazway Music or your Hazway Cluster theme. The **Maker** builds your own from up to five colours and 14 movements. There are two-tone pairs, a look for the night, shuffle, and three welcome effects.

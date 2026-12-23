@@ -62,7 +62,7 @@ class Canvas {
         return this;
     }
 
-    /** Draw an opaque RGBA image (sw x sh bytes) scaled into x, y, w, h, nearest pixel. */
+    /** Draw an RGBA image (sw x sh bytes) scaled into x, y, w, h, nearest pixel. */
     drawImage(src, sw, sh, x, y, w, h) {
         const x0 = Math.max(0, Math.round(x)), y0 = Math.max(0, Math.round(y));
         const x1 = Math.min(this.w, Math.round(x + w)), y1 = Math.min(this.h, Math.round(y + h));
@@ -73,6 +73,12 @@ class Canvas {
             let di = (py * this.w + x0) * 4;
             for (let px = x0; px < x1; px++, di += 4) {
                 const si = (sy + Math.min(sw - 1, ((px - x + 0.5) * fx) | 0)) * 4;
+                const a = src[si + 3];
+                if (a === 0) continue;
+                if (a < 255 && d[di + 3] === 255) {              // a picture with see-through parts, as the renderer blends it
+                    d[di] = (src[si] * a + d[di] * (255 - a)) / 255; d[di + 1] = (src[si + 1] * a + d[di + 1] * (255 - a)) / 255; d[di + 2] = (src[si + 2] * a + d[di + 2] * (255 - a)) / 255;
+                    continue;
+                }
                 d[di] = src[si]; d[di + 1] = src[si + 1]; d[di + 2] = src[si + 2]; d[di + 3] = 255;
             }
         }

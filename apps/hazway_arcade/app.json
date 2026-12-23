@@ -1,0 +1,38 @@
+{
+  "id": "hazway_arcade",
+  "title": "Hazway Arcade",
+  "description": "Hazway Arcade: three games for when you're parked, on the iDrive knob or the touchscreen. Motorway (weave through the traffic, save up for nitro), Deep space and Brick breaker. Keeps your best scores. Never plays while the car moves.",
+  "version": "1.0.0",
+  "vendor": "custom",
+  "loggingId": "HZG1",
+  "iconGlyph": "HZG",
+  "shared": [
+    "musicfonts.js"
+  ],
+  "signals": {
+    "de.bmw.infotainment.vehicle.Vehicle2": {
+      "statusCarSpeed2": "rs"
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "canvas",
+      "title": "Hazway Arcade",
+      "buttons": [
+        [
+          "BTN_SETTINGS",
+          "Settings"
+        ]
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "reverse",
+      "label": "Turn the knob the other way",
+      "type": "bool",
+      "default": false
+    }
+  ]
+}

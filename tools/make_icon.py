@@ -3,8 +3,9 @@
     cluster  the H inside a rev counter
     ambient  the H with a ribbon of coloured light for its crossbar
     music    a record, and the H as a pair of notes
+    arcade   the H on a game pad
 
-    python3 tools/make_icon.py cluster|ambient|music out.png [size]
+    python3 tools/make_icon.py cluster|ambient|music|arcade out.png [size]
 """
 import colorsys, math, sys
 import numpy as np
@@ -121,6 +122,28 @@ def music():
     return img
 
 
+def arcade():
+    """The H on a game pad."""
+    img = ground((120, 62, 214), (44, 20, 96))
+    m = Image.new('L', (S, S)); d = ImageDraw.Draw(m)
+    y0, y1 = S * 0.27, S * 0.70
+    d.rounded_rectangle([S * 0.10, y0, S * 0.90, y1], radius=int(S * 0.2), fill=255)
+    for x in (0.235, 0.765): d.ellipse([S * (x - 0.165), S * 0.45, S * (x + 0.165), S * 0.80], fill=255)
+    d.polygon([(S * 0.33, S * 0.8), (S * 0.40, S * 0.66), (S * 0.60, S * 0.66), (S * 0.67, S * 0.8)], fill=0)
+    m = m.filter(ImageFilter.GaussianBlur(12)).point(lambda v: 255 if v > 127 else 0).filter(ImageFilter.GaussianBlur(2))
+    sh = Image.new('L', (S, S)); sh.paste(m.point(lambda v: v * 0.55), (0, 30)); img.paste((14, 4, 40), (0, 0), sh.filter(ImageFilter.GaussianBlur(30)))
+    img.paste(ground((38, 42, 56), (14, 16, 24)), (0, 0), m); d = ImageDraw.Draw(img)
+    cx, cy, a, b = S * 0.235, S * 0.475, S * 0.082, S * 0.028     # the cross
+    d.rounded_rectangle([cx - a, cy - b, cx + a, cy + b], radius=14, fill=(200, 208, 222)); d.rounded_rectangle([cx - b, cy - a, cx + b, cy + a], radius=14, fill=(200, 208, 222))
+    for dx, dy, c in ((0, -1, (255, 204, 0)), (1, 0, RED), (0, 1, (90, 214, 90)), (-1, 0, BLUE)):
+        x, y, r = S * 0.765 + dx * S * 0.062, S * 0.475 + dy * S * 0.062, S * 0.034
+        d.ellipse([x - r, y - r, x + r, y + r], fill=c)
+    up, bar = h_parts(S * 0.5, S * 0.475, S * 0.155)
+    for q in up: d.polygon(q, fill=WHITE)
+    d.polygon(bar, fill=BLUE)
+    return img
+
+
 if __name__ == '__main__':
     n = int(sys.argv[3]) if len(sys.argv) > 3 else 140
-    {'cluster': cluster, 'ambient': ambient, 'music': music}[sys.argv[1]]().resize((n, n), Image.LANCZOS).save(sys.argv[2])
+    {'cluster': cluster, 'ambient': ambient, 'music': music, 'arcade': arcade}[sys.argv[1]]().resize((n, n), Image.LANCZOS).save(sys.argv[2])

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Saira (OFL, tools/fonts-src) baked for Hazway Music, in the kit's glyph format: apps/hazway_music/musicfonts.js."""
+"""Saira (OFL, tools/fonts-src) baked for Hazway Music and Hazway Arcade, in the kit's glyph format: shared/musicfonts.js."""
 import base64, json, os, zlib
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -28,6 +28,6 @@ for name, (wdth, wght, sizes) in FAM.items():
         a, de = f.getmetrics()
         L.append({'size': size, 'ascent': a, 'descent': de, 'atlasW': W, 'atlasH': H, 'glyphs': G, 'alpha': base64.b64encode(zlib.compress(np.asarray(im).tobytes(), 9)).decode()})
     out[name] = {'family': name, 'source': 'Saira (OFL-1.1)', 'cacheKey': 'saira1', 'sizes': L}
-p = os.path.join(R, 'apps/hazway_music/musicfonts.js')
+p = os.path.join(R, 'shared/musicfonts.js')
 open(p, 'w').write("'use strict';\n// Saira, SIL Open Font License 1.1 (NOTICE); made by tools/bake_music_fonts.py\nmodule.exports = " + json.dumps(out, separators=(',', ':')) + ';\n')
 print(p, os.path.getsize(p))
