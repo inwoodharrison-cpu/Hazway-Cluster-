@@ -2,7 +2,7 @@
   "id": "hazway_music",
   "title": "Hazway Music",
   "description": "Hazway Music: what plays (Spotify through CarPlay, or the car's own sources) with its lyrics timed to the song, and with your Spotify linked: album art, play, pause and skip, and your playlists.",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "vendor": "custom",
   "loggingId": "HZM1",
   "iconGlyph": "HZM",
@@ -41,6 +41,12 @@
     }
   ],
   "settings": [
+    {
+      "key": "wave",
+      "label": "Music wave: moves in the song's tempo (tap it on the beat to line it up)",
+      "type": "bool",
+      "default": true
+    },
     {
       "key": "lyricsDriving",
       "label": "Lyrics while driving",

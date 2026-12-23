@@ -23,6 +23,7 @@ const C = {
 };
 const TABS = [['now', 'Now Playing'], ['lists', 'Playlists'], ['spotify', 'Spotify']];
 const ART = { x: 40, y: 104, s: 360 };      // the cover
+const WAVE_N = 152;                         // bars in the wave
 const TX = 590, TW = 970;                   // the song and its lyrics, beside the record
 const LEAD = 0;             // s: lines show as they are sung (they were 0.15 s early: with CarPlay's own lag, ahead)
 
@@ -55,6 +56,19 @@ function wrap(cv, s, size, f, w, max) {
     return rows;
 }
 
+/** A song's own outline for the wave: loud and quiet passages worked out from its name (0.45 .. 1). */
+function outline(name, n) {
+    let h = 2166136261;
+    for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 16777619) >>> 0;
+    const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h = (h + 0x9e3779b9) >>> 0; return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
+    const slow = Array.from({ length: 14 }, rnd), out = [];
+    for (let i = 0; i < n; i++) {
+        const p = i / n * 13, k = Math.floor(p), t = p - k, s = slow[k] + (slow[Math.min(13, k + 1)] - slow[k]) * t * t * (3 - 2 * t);
+        out.push(0.45 + 0.55 * (0.5 * s + 0.5 * rnd()));
+    }
+    return out;
+}
+
 class Page {
     constructor(app) {
         this.app = app; this.ctx = app.ctx;
@@ -62,7 +76,7 @@ class Page {
         this.listPage = 0;
         this.scroll = { idx: -1, from: 0, at: 0 };
         this.toast = null;
-        this.dirty = true; this.lastDraw = 0; this.animUntil = 0; this.slowUntil = 0; this.wakeAt = 0;
+        this.dirty = true; this.lastDraw = 0; this.animUntil = 0; this.slowUntil = 0; this.waveUntil = 0; this.wakeAt = 0;
     }
     start() {
         this.loop = this.ctx.loop('MAIN', 15, () => this.render());
@@ -84,6 +98,7 @@ class Page {
         let gap;
         if (this.dirty || (this.wakeAt && now >= this.wakeAt)) gap = 0;
         else if (now < this.animUntil) gap = gpu ? 33 : 160;
+        else if (now < this.waveUntil) gap = gpu ? 40 : 400;
         else if (now < this.slowUntil) gap = gpu ? 90 : 400;
         else gap = gpu ? 333 : 1000;
         if (now - this.lastDraw < gap) return null;
@@ -167,7 +182,7 @@ class Page {
             cv.text(fit(cv, plain(np.artist), 25, 'mtext', TW - 190), TX, 175, 25, hi, font('mtext'));
             this.lyrics(cv, now, np);
         } else this.big(cv, np, hi, L);
-        this.progress(cv, np, hi);
+        this.progress(cv, np, hi, now, !sung);
         this.controls(cv, W - 40, 70, np);
     }
 
@@ -177,7 +192,7 @@ class Page {
         let size = [96, 84, 72].find((z) => cv.textWidth(t, z, font('mtitle')) <= TW), rows = [t];
         if (!size) { size = [66, 58, 50].find((z) => wrap(cv, t, z, 'mtitle', TW, 9).length <= 2) || 50; rows = wrap(cv, t, size, 'mtitle', TW, 2); }
         const lh = size * 1.04, h = rows.length * lh + 46 + (np.album ? 38 : 0);
-        let y = 272 - h / 2 + size * 0.78;
+        let y = 250 - h / 2 + size * 0.78;
         rows.forEach((r) => { cv.text(r, TX - size * 0.04, y, size, C.text, font('mtitle')); y += lh; });
         y += 34 + size * 0.22 - lh;
         y += 14;
@@ -186,7 +201,7 @@ class Page {
         const st = L.status, say = this.app.drivingLock() ? 'Lyrics are hidden while driving (Settings)'
             : np.noTitle ? '' : st === 'loading' ? 'Finding the lyrics' : st === 'offline' ? 'Lyrics are saved the next time the car is online'
                 : st === 'instrumental' ? 'Instrumental' : st === 'notfound' ? 'No lyrics found for this one' : st === 'error' ? 'Couldn\'t get the lyrics, trying again' : '';
-        if (say) cv.text(say, TX, 452, 20, '#ffffff70', font('mtext'));
+        if (say) cv.text(say, TX, 408, 20, '#ffffff70', font('mtext'));
     }
 
     /** The cover, or Hazway's own sleeve; its edge catches the light and it throws a shadow on the record. */
@@ -227,15 +242,52 @@ class Page {
         cv.circle(cx, cy, 5, '#08090b');
     }
 
-    /** The song's position along the foot of the page. */
-    progress(cv, np, hi) {
-        const y = 491, frac = np && np.duration ? Math.min(1, np.position / np.duration) : 0;
+    /** The song's position as a steady clock: the car tells it about once a second, not to the beat. */
+    songClock(np, now) {
+        const c = this.clk, dt = c ? (now - c.now) / 1000 : 0;
+        let pos = c && np.playing ? c.pos + dt : np.position;
+        const err = np.position - pos;
+        if (!c || c.key !== np.title || Math.abs(err) > 1 || !np.playing) pos = np.position; else pos += err * Math.min(1, dt * 0.8);
+        this.clk = { key: np.title, now, pos };
+        return pos;
+    }
+
+    /**
+     * The wave along the foot of the page: the song's position, moving in its tempo (tempo.js). Each beat starts at the
+     * playhead and runs outwards. Its outline is the song's own, always the same for it. Taller beside the big title.
+     */
+    progress(cv, np, hi, now, tall) {
+        const y = 488;
         if (!np || !np.duration) { cv.fillRect(40, y, W - 80, 3, '#ffffff22'); return; }
-        const f = font('mtext'), a = clock(np.position), b = '-' + clock(np.duration - np.position), x0 = 112, x1 = W - 122;
-        cv.text(a, 40, y + 8, 21, '#ffffffb8', f); cv.text(b, W - 40, y + 8, 21, '#ffffffb8', font('mtext', { align: 'right' }));
-        cv.fillRect(x0, y, x1 - x0, 3, '#ffffff2c');
-        cv.fillRect(x0, y - 1, (x1 - x0) * frac, 5, hi);
-        cv.fillRect(x0 + (x1 - x0) * frac - 1.5, y - 7, 3, 17, '#ffffff');
+        const f = font('mtext'), frac = Math.min(1, np.position / np.duration), x0 = 112, x1 = W - 122, xp = x0 + (x1 - x0) * frac;
+        cv.text(clock(np.position), 40, y + 8, 21, '#ffffffb8', f); cv.text('-' + clock(np.duration - np.position), W - 40, y + 8, 21, '#ffffffb8', font('mtext', { align: 'right' }));
+        const live = this.ctx.settings.get('wave') !== false && !this.light;
+        if (!live) {
+            cv.fillRect(x0, y - 1, x1 - x0, 3, '#ffffff2c'); cv.fillRect(x0, y - 2, (x1 - x0) * frac, 5, hi); cv.fillRect(xp - 1.5, y - 8, 3, 17, '#ffffff');
+            return;
+        }
+        const pos = this.songClock(np, now), T = this.app.tempo.of(np);
+        // it swells as the music starts and settles into a line when it stops
+        const want = np.playing ? 1 : 0, was = this.swell === undefined ? want : this.swell;
+        this.swell = Math.abs(want - was) < 0.01 ? want : was + (want - was) * 0.14;
+        if (np.playing || this.swell !== want) this.waveUntil = now + 200;
+        const beat = (pos - T.at) * T.bpm / 60;
+        if (this.shapeOf !== np.title + np.artist) { this.shapeOf = np.title + np.artist; this.shape = outline(this.shapeOf, WAVE_N); }
+        const step = (x1 - x0) / WAVE_N, up = this.tallK = this.tallK === undefined ? (tall ? 1 : 0) : this.tallK + ((tall ? 1 : 0) - this.tallK) * 0.14;
+        for (let i = 0; i < WAVE_N; i++) {
+            const x = x0 + (i + 0.5) * step, d = Math.abs(x - xp) / (x1 - x0), b = beat - d * 1.6;      // later further out
+            const ph = b - Math.floor(b), n = ((Math.floor(b) % 4) + 4) % 4;
+            // a beat: up at once, falling away; the first of the bar strongest, a lighter one between
+            const kick = Math.exp(-ph * 2.9) * (n === 0 ? 1 : n === 2 ? 0.92 : 0.82), off = ph > 0.5 ? Math.exp(-(ph - 0.5) * 7) * 0.32 : 0;
+            const flow = 0.16 + 0.12 * Math.sin(i * 0.33 - beat * Math.PI * 0.5) + 0.06 * Math.sin(i * 0.81 + beat * Math.PI);
+            const near = 1.1 - 0.4 * Math.min(1, d * 1.7);
+            const v = Math.min(1, (kick + off) * near + flow) * this.shape[i] * this.swell;
+            const room = Math.max(0, Math.min(1, (x - 560) / 160)) * up;                               // clear of the cover
+            const hUp = 1.5 + v * (20 + 52 * room), hDn = 1.5 + v * 20;
+            cv.fillRect(x - 2, y - hUp, 4, hUp + hDn, x <= xp ? [hi[0], hi[1], hi[2], 255] : [255, 255, 255, 54 + Math.round(70 * v)]);
+        }
+        cv.fillRect(xp - 1.5, y - 21, 3, 42, '#ffffff');
+        if (np.playing && !np.noTitle) cv.target(x0, 466, x1 - x0, 46, () => { const t = Date.now(); this.say(this.app.tempo.tap(np, this.clk ? this.clk.pos + (t - this.clk.now) / 1000 : np.position, t), 2200); this.kick(); }, 'wave', 8);
     }
 
     /** Play, pause and skip, through Spotify: only when it is linked and online (the car's own buttons always work). */

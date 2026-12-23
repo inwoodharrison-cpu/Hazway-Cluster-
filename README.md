@@ -96,7 +96,7 @@ A second app for the centre screen: what's playing with its **lyrics, timed to t
 
 <p align="center"><img src="docs/images/music-now.png" width="900" alt="Hazway Music: now playing with timed lyrics"></p>
 
-The whole page takes the colours of the cover, and the record comes out of its sleeve while the music plays. Without lyrics, the song fills the page:
+The whole page takes the colours of the cover, and the record comes out of its sleeve while the music plays. **The wave** along the foot moves in the song's tempo, looked up once (Deezer) and kept on the car. An app can't hear the music, so tap the wave once on the beat to line it up; without internet, four or more taps in time set the tempo too. Both are saved for that song. Without lyrics, the song fills the page:
 
 <p align="center"><img src="docs/images/music-title.png" width="900" alt="Hazway Music without lyrics: the song large beside its cover"></p>
 
