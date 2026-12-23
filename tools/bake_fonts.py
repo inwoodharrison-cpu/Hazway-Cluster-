@@ -125,32 +125,21 @@ HAZWAY_FONTS = CLUSTER_FONTS + [
     ('h_mid', 'Outfit[wght].ttf', 52, DIGITS + '.:-+', 0, 'Light'),
     ('h_big', 'Outfit[wght].ttf', 210, DIGITS + '-', 0, 'Light'),
     ('h_bgear', 'Outfit[wght].ttf', 210, DIGITS + 'PRNDSM-', 0, 'Light'),
-    # the art designs: Tourbillon (Bodoni Moda, Cinzel), Turbine (Saira Stencil One, Saira), Viper (B612 Mono, drawn for
-    # cockpits), Touge (Dela Gothic One, Yuji Boku), Arcade (Press Start 2P, only at multiples of its 8 px)
-    ('t_big', 'BodoniModa[opsz,wght].ttf', 104, DIGITS + 'PRNDSM-', 0, 'SemiBold'),
-    ('t_val', 'BodoniModa[opsz,wght].ttf', 30, DIGITS + '.:-+° ' + UPPER + LOWER, 0, 'SemiBold'),
-    ('t_lab', 'Cinzel[wght].ttf', 19, UPPER + LOWER + DIGITS + ' ./°-', 0, [600]),
-    ('t_np', 'BodoniModa[opsz,wght].ttf', 32, ASCII, 0, 'Medium'),
-    ('t_nps', 'BodoniModa[opsz,wght].ttf', 24, ASCII, 0, 'Medium'),
-    ('u_big', 'SairaStencilOne-Regular.ttf', 170, DIGITS + '-'),
-    ('u_gear', 'SairaStencilOne-Regular.ttf', 142, DIGITS + 'PRNDSM-'),
-    ('u_val', 'SairaStencilOne-Regular.ttf', 52, DIGITS + '.:-+'),
-    ('u_lab', 'Saira[wdth,wght].ttf', 23, UPPER + LOWER + DIGITS + ' ./°-', 0, 'SemiBold'),
-    ('u_np', 'Saira[wdth,wght].ttf', 32, ASCII, 0, 'SemiBold'),
-    ('u_nps', 'Saira[wdth,wght].ttf', 24, ASCII, 0, 'SemiBold'),
-    ('v6_big', 'B612Mono-Bold.ttf', 92, DIGITS + 'PRNDSM-'),
-    ('v6_val', 'B612Mono-Bold.ttf', 26, ASCII + '°'),
-    ('v6_lab', 'B612Mono-Regular.ttf', 21, ASCII + '°'),
-    ('k_big', 'DelaGothicOne-Latin.ttf', 172, DIGITS + '-'),
-    ('k_gear', 'YujiBoku-Latin.ttf', 290, DIGITS + 'PRND-'),
-    ('k_val', 'DelaGothicOne-Latin.ttf', 38, DIGITS + '.:-+'),
-    ('k_lab', 'DelaGothicOne-Latin.ttf', 21, UPPER + LOWER + DIGITS + ' ./°-'),
-    ('k_np', 'DelaGothicOne-Latin.ttf', 25, ASCII),
-    ('k_nps', 'DelaGothicOne-Latin.ttf', 19, ASCII),
-    ('a_big', 'PressStart2P-Regular.ttf', 96, DIGITS + 'PRNDSM-'),
-    ('a_val', 'PressStart2P-Regular.ttf', 24, ASCII + '°'),
-    ('a_lab', 'PressStart2P-Regular.ttf', 16, ASCII + '°'),
+    # Hazway M: Michroma for the figures, the closest open match to the wide squared ones of BMW's own dash (made bolder
+    # by a stroke, as it has one weight), and Barlow for the words
+    ('m9_gear', 'Michroma-Regular.ttf', 150, DIGITS + 'PRN-', 6),
+    ('m9_speed', 'Michroma-Regular.ttf', 82, DIGITS + '-', 3),
+    ('m9_pgear', 'Michroma-Regular.ttf', 50, DIGITS + 'PRN-', 2),
+    ('m9_pspeed', 'Michroma-Regular.ttf', 70, DIGITS + '-', 3),
+    ('m9_stage', 'Michroma-Regular.ttf', 38, 'DSM', 1),
+    ('m9_val', 'Michroma-Regular.ttf', 27, DIGITS + '.-', 1),
+    ('m9_foot', 'Barlow-Medium.ttf', 32, ASCII + '°'),
+    ('m9_set', 'Barlow-Medium.ttf', 30, ASCII),
+    ('m9_lab', 'BarlowSemiCondensed-Medium.ttf', 28, ASCII + '°'),
+    ('m9_small', 'BarlowSemiCondensed-Medium.ttf', 25, ASCII + '°'),
+    ('m9_end', 'Michroma-Regular.ttf', 18, DIGITS + 'EF', 1),
 ]
+PROP = {'m9_gear', 'm9_speed', 'm9_pgear', 'm9_pspeed'}
 TRACK = {'h_logo': 30, 'h_mode': 4}   # px added to every advance: the wordmark's and the drive mode's letter-spacing
 FONTS = {'idrive_hud_widgets': HUD_FONTS, 'cluster_themes': CLUSTER_FONTS, 'hazway_cluster': HAZWAY_FONTS}
 PAD = 2
@@ -175,7 +164,8 @@ def bake(out, name, file, size, chars, stroke=0, weight=None, subs=None, tuck=''
     bottom = max(b[3] for c, b in boxes.items() if c not in tuck)
     drop = {c: max(0, top - boxes[c][1]) for c in tuck if c in boxes}
     height = bottom - top + 2 * PAD
-    tab = (max(font.getlength(glyph(d)) for d in DIGITS if d in chars) + 2 * stroke) if any(d in chars for d in DIGITS) else 0
+    # Hazway M's big figures keep their own widths (a 1 is narrow): they are centred, so nothing jumps sideways
+    tab = 0 if name in PROP else (max(font.getlength(glyph(d)) for d in DIGITS if d in chars) + 2 * stroke) if any(d in chars for d in DIGITS) else 0
 
     cells = []
     for c in chars:
@@ -187,8 +177,8 @@ def bake(out, name, file, size, chars, stroke=0, weight=None, subs=None, tuck=''
         w = r - l + 2 * PAD
         img = Image.new('L', (w, height), 0)
         ImageDraw.Draw(img).text((PAD - l, PAD - top + drop.get(c, 0)), glyph(c), font=font, fill=255, anchor='ls', stroke_width=stroke, stroke_fill=255)
-        shift = (tab - adv) / 2 if c in DIGITS else 0
-        cells.append((c, img, round(l - PAD + shift), round(tab if c in DIGITS else adv)))
+        shift = (tab - adv) / 2 if tab and c in DIGITS else 0
+        cells.append((c, img, round(l - PAD + shift), round(tab if tab and c in DIGITS else adv)))
 
     # simple row packing
     x = y = 0

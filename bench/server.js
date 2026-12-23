@@ -147,7 +147,7 @@ function sceneMeta() {
         key: l.key, conn: l.conn, ref: l.ref, app: l.app, kind: l.kind, target: l.target,
         class: l.class, z: l.z, x: l.x, y: l.y, w: l.w, h: l.h, visible: l.visible, opacity: l.opacity,
         sx: l.sx, sy: l.sy, px: l.px, py: l.py, rotate: l.rotate,
-        exclusive: l.exclusive, iw: l.iw, ih: l.ih, fs: l.fs, time: l.time, uniforms: l.uniforms, binds: l.binds, format: l.format,
+        exclusive: l.exclusive, iw: l.iw, ih: l.ih, fs: l.fs, time: l.time, uniforms: l.uniforms, binds: l.binds, anims: l.anims, format: l.format,
         state: l.state, reason: l.reason, warnings: l.kind === 'asset' ? [] : layerWarnings(l),
     }));
 }
@@ -358,6 +358,17 @@ const renderServer = net.createServer((sock) => {
                 sceneChanged();
                 return;
             }
+            // the renderer's own animations (PROTOCOL.md "Animations"): a uniform's only; the page plays them
+            case 'animate': {
+                if (!l) return refuse('animate', m.ref, 'no such layer');
+                if (m.property !== 'uniform' || l.kind !== 'effect') return refuse('animate', m.ref, 'the bench animates uniforms only');
+                const keys = String(m.keys).trim().split(/\s+/).map((k) => { const c = k.indexOf(':'); return [Number(k.slice(0, c)), k.slice(c + 1).split(',').map(Number)]; });
+                if (!keys.length || keys.some((k) => !isFinite(k[0]) || [1, 3, 4].indexOf(k[1].length) < 0 || k[1].some((n) => !isFinite(n)))) return refuse('animate', m.ref, 'bad keys');
+                l.anims = l.anims || {}; l.anims[m.anim] = { name: m.name, keys, loop: m.loop, t0: Date.now() };
+                sceneChanged();
+                return;
+            }
+            case 'stop': if (l && l.anims) { delete l.anims[m.anim]; sceneChanged(); } return;
             case 'uniform': {
                 if (!l) return refuse('uniform', m.ref, 'no such layer');
                 if (l.kind !== 'effect') return refuse('uniform', m.ref, 'uniform on a ' + l.kind + ' layer');

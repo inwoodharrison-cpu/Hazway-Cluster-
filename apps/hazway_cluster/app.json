@@ -1,7 +1,7 @@
 {
   "id": "hazway_cluster",
   "title": "Hazway Cluster",
-  "description": "Hazway: seven original instrument clusters with the Hazway logo, for iDrive 7 (MGU): Hazway and Hazway Track in black, white and Portimao Blue, and five art designs: Tourbillon (purple and gold watch), Turbine (titanium jet engine), Viper (night-vision fighter HUD), Touge (Japanese woodblock) and Arcade (16-bit desert racer). Hazway for everyday, Hazway Track (torque in Nm, power in bhp, 0-60 timer, boost) in Sport and Sport Plus, a Portimao Blue shift light, now playing (Spotify and the rest) on both layouts, and a start-up animation where the H draws itself in.",
+  "description": "Hazway: three original instrument clusters with the Hazway logo, for iDrive 7 (MGU). Hazway and Hazway Track in black, white and Portimao Blue, and Hazway M: two rev brackets after the M view, in eight outline colours, that changes with the drive mode, runs its brackets out to the sides for a full-screen phone map, dims after dark and shares its colour with Hazway Ambient. Shift lights, now playing (Spotify and the rest) and a start-up sweep.",
   "version": "3.0.0",
   "vendor": "custom",
   "loggingId": "HZC1",
@@ -14,7 +14,7 @@
     "hud_themes.js",
     "layouts.js",
     "shaders.js",
-    "shaders_art.js",
+    "shaders_m.js",
     "icons.js",
     "shift_score.js",
     "demo_script.js",
@@ -132,24 +132,8 @@
           "Hazway Track"
         ],
         [
-          "tourbillon",
-          "Tourbillon"
-        ],
-        [
-          "turbine",
-          "Turbine"
-        ],
-        [
-          "viper",
-          "Viper"
-        ],
-        [
-          "touge",
-          "Touge"
-        ],
-        [
-          "arcade",
-          "Arcade"
+          "hazway_m",
+          "Hazway M"
         ],
         [
           "grid",
@@ -182,24 +166,8 @@
           "Hazway Track"
         ],
         [
-          "tourbillon",
-          "Tourbillon"
-        ],
-        [
-          "turbine",
-          "Turbine"
-        ],
-        [
-          "viper",
-          "Viper"
-        ],
-        [
-          "touge",
-          "Touge"
-        ],
-        [
-          "arcade",
-          "Arcade"
+          "hazway_m",
+          "Hazway M"
         ]
       ]
     },
@@ -222,24 +190,8 @@
           "Hazway Track"
         ],
         [
-          "tourbillon",
-          "Tourbillon"
-        ],
-        [
-          "turbine",
-          "Turbine"
-        ],
-        [
-          "viper",
-          "Viper"
-        ],
-        [
-          "touge",
-          "Touge"
-        ],
-        [
-          "arcade",
-          "Arcade"
+          "hazway_m",
+          "Hazway M"
         ]
       ]
     },
@@ -262,24 +214,8 @@
           "Hazway Track"
         ],
         [
-          "tourbillon",
-          "Tourbillon"
-        ],
-        [
-          "turbine",
-          "Turbine"
-        ],
-        [
-          "viper",
-          "Viper"
-        ],
-        [
-          "touge",
-          "Touge"
-        ],
-        [
-          "arcade",
-          "Arcade"
+          "hazway_m",
+          "Hazway M"
         ]
       ]
     },
@@ -306,24 +242,8 @@
           "Hazway Track"
         ],
         [
-          "tourbillon",
-          "Tourbillon"
-        ],
-        [
-          "turbine",
-          "Turbine"
-        ],
-        [
-          "viper",
-          "Viper"
-        ],
-        [
-          "touge",
-          "Touge"
-        ],
-        [
-          "arcade",
-          "Arcade"
+          "hazway_m",
+          "Hazway M"
         ]
       ]
     },
@@ -350,26 +270,62 @@
           "Hazway Track"
         ],
         [
-          "tourbillon",
-          "Tourbillon"
-        ],
-        [
-          "turbine",
-          "Turbine"
-        ],
-        [
-          "viper",
-          "Viper"
-        ],
-        [
-          "touge",
-          "Touge"
-        ],
-        [
-          "arcade",
-          "Arcade"
+          "hazway_m",
+          "Hazway M"
         ]
       ]
+    },
+    {
+      "key": "mColour",
+      "label": "Hazway M: colour",
+      "type": "choice",
+      "default": "blue",
+      "options": [
+        [
+          "blue",
+          "Blue"
+        ],
+        [
+          "red",
+          "Red"
+        ],
+        [
+          "yellow",
+          "Yellow"
+        ],
+        [
+          "green",
+          "Green"
+        ],
+        [
+          "orange",
+          "Orange"
+        ],
+        [
+          "purple",
+          "Purple"
+        ],
+        [
+          "ice",
+          "Ice"
+        ],
+        [
+          "white",
+          "White"
+        ]
+      ]
+    },
+    {
+      "key": "mModes",
+      "label": "Hazway M: white in Comfort, red in Sport Plus",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "mNight",
+      "label": "Hazway M: dimmer after dark",
+      "type": "bool",
+      "default": true
     },
     {
       "key": "keepStrip",

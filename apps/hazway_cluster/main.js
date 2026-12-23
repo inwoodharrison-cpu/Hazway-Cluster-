@@ -38,9 +38,9 @@ mgu.run({
         if (!hud) return;
         new Page(ctx, hud, {
             title: ctx.spec.title, what: 'cluster',
-            look: { name: 'Themes', style: 'hero', tags: { hazway: 'original · Portimao Blue', hazway_track: 'torque · power · 0-60 · boost', tourbillon: 'purple + gold · grand complication', turbine: 'titanium + orange · jet engine', viper: 'night-vision green · fighter HUD', touge: 'vermilion + cream · brush and ink', arcade: 'turquoise + peach · 16-bit racer' } },
+            look: { name: 'Themes', style: 'hero', tags: { hazway: 'original · Portimao Blue', hazway_track: 'torque · power · 0-60 · boost', hazway_m: 'M view · eight colours · full-screen map' } },
             tabs: ['look', 'map', 'alerts', 'settings'],
-            settings: ['units', 'tempUnits', 'pressureUnits', 'powerUnits', 'clock', 'timeZone', 'tankLitres', 'redline', 'shiftBefore', 'coldGuard', 'showBoost', 'nightDim', 'cameraNotch', 'keepStrip', 'autoStart', 'holiday', 'demo'],
+            settings: ['mColour', 'mModes', 'mNight', 'units', 'tempUnits', 'pressureUnits', 'powerUnits', 'clock', 'timeZone', 'tankLitres', 'redline', 'shiftBefore', 'coldGuard', 'showBoost', 'nightDim', 'cameraNotch', 'keepStrip', 'autoStart', 'holiday', 'demo'],
             // the drive mode check's candidates this app's app.json listens to (issue #8; shared/hud.js modeDiagLines)
             modeCheck: ['HMI', 'MDrive', 'Engine', 'Sport2'],
         }).start();

@@ -926,6 +926,7 @@ uniform vec2 u_tex;
 uniform float u_gh;
 uniform vec4 u_g[4];
 uniform vec4 u_color;
+uniform vec4 u_lo;      // the colour at the figures' foot (a soft metal shade), the same as u_color for flat ones
 
 void main() {
     vec2 p = v_uv * u_size;
@@ -935,7 +936,8 @@ void main() {
         float x = p.x - g.x;
         if (x >= 0.0 && x < g.w && p.y < u_gh) ink = max(ink, texture2D(u_font, (g.yz + vec2(x, p.y)) / u_tex).r);
     }
-    gl_FragColor = vec4(u_color.rgb, u_color.a * ink);
+    float k = clamp((p.y / u_gh - 0.35) / 0.65, 0.0, 1.0);
+    gl_FragColor = vec4(mix(u_color.rgb, u_lo.rgb, k * k), u_color.a * ink);
 }
 `;
 const ATEXT = `// Atlas text for a cluster-render "effect" layer (GLSL ES 1.00): u_cells equal cells across the layer, each

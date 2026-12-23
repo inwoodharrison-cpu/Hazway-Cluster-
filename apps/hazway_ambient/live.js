@@ -13,12 +13,18 @@ const FRESH_MS = 20000;                 // the song's file is written every few 
 /* Hazway Cluster's designs in light */
 const THEMES = {
     hazway: ['#1a62ff', '#0030d8', '#00a2ff'], hazway_track: ['#0050ff', '#ff2000', '#0080ff'],
-    tourbillon: ['#8a20ff', '#ffb040', '#6000d8', '#ff9a20'], turbine: ['#ff6a00', '#ffb070', '#ff3c00'],
-    viper: ['#00ff40', '#60ff20', '#00c850'], touge: ['#ff2000', '#ffd8a0', '#ff3c10'],
-    arcade: ['#00e0c0', '#ff9a60', '#ffd890', '#00a0b0'],
+    hazway_m: ['#2274ff', '#0030d8', '#00a2ff'],
 };
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const num = (x, bad) => (typeof x === 'number' && isFinite(x) && x < bad ? x : null);
+
+/** The cluster's colours: Hazway M says its own (it changes with the drive mode), the others have theirs here. White stays white. */
+function clusterPalette(c) {
+    const k = c && Array.isArray(c.colour) && c.colour.length === 3 && c.colour.every((v) => typeof v === 'number' && v >= 0 && v <= 255) ? c.colour : null;
+    if (!k) return (c && THEMES[c.name] ? THEMES[c.name] : THEMES.hazway).map(rgb);
+    if (Math.min(k[0], k[1], k[2]) > 200) return [[255, 236, 214], [255, 228, 198], [255, 244, 230]];
+    return [k, k.map((v) => Math.round(v * 0.72)), k];
+}
 
 /** A cover's colour as a palette for the lights: itself at full strength, and its neighbours. */
 function musicPalette(t) {
@@ -57,11 +63,11 @@ class Live {
         if (!need) return;
         if (this.n++ % 8 === 0) {
             if (need === 'music') { const m = read(this.files[0]); this.music = m && m.playing && m.tint && Date.now() - m.written < FRESH_MS ? musicPalette(m.tint) : null; }
-            if (need === 'cluster') { const c = read(this.files[1]); this.cluster = (c && THEMES[c.name] ? THEMES[c.name] : THEMES.hazway).map(rgb); }
+            if (need === 'cluster') { const c = read(this.files[1]); this.cluster = clusterPalette(c); }
         }
         const e = this.eased;
         ['rpm', 'speed', 'gLat', 'engine', 'outside'].forEach((k) => { const v = this.now[k]; if (v === undefined) return; e[k] = e[k] === undefined ? v : e[k] + (v - e[k]) * 0.3; });
         S.setLive({ rpm: e.rpm, speed: e.speed, gLat: e.gLat, engine: e.engine, outside: e.outside, music: this.music, cluster: this.cluster });
     }
 }
-module.exports = { Live, musicPalette, THEMES };
+module.exports = { Live, musicPalette, clusterPalette, THEMES };

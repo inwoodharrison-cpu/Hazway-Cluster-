@@ -22,29 +22,21 @@ An original design, not a copy of any BMW cluster:
 
 The same style for spirited driving: a smaller H, and in the middle live **torque in Nm** and **power in bhp**, each with a bar that fills as you accelerate and holds its peak for a moment. The 0-60 mph timer (with your best) sits under the speed, boost and oil temperature under the gear. Torque comes from the car's own engine torque signal; power is worked out from torque and revs, and the bars are scaled to the B58's 500 Nm and 285 kW (`config.engine` in app.json).
 
-### Five art designs
+### Hazway M
 
-Pick one on the app's **Themes** page, or a different one for each drive mode in Settings. All show speed, gear, revs, shift light, fuel, oil temperature, now playing, clock, range and outside temperature, in mph or km/h.
+Two rev brackets after BMW's M view, with the Hazway H in the middle. Pick it once on the **Themes** page: it changes with the drive mode by itself.
 
-**Tourbillon** - a grand complication in purple guilloche and gold: the cage and gears turn with the revs.
+<p align="center"><img src="docs/images/hazway-m.png" width="900" alt="Hazway M in Sport"></p>
 
-<p align="center"><img src="docs/images/theme-tourbillon.png" width="900" alt="Tourbillon"></p>
+<p align="center"><img src="docs/images/hazway-m-sport-plus.png" width="900" alt="Hazway M in Sport Plus at the shift point"></p>
 
-**Turbine** - a jet engine in raw titanium: the fan spins and heats to white with the revs, with boost, torque and power beside it.
+- **Eight outline colours:** blue, red, yellow, green, orange, purple, ice and white. White in Comfort and red in Sport Plus, or always your colour (Settings).
+- **Sport Plus** widens the brackets and clears the sides away. At the shift point the outline and the gear light up red.
+- **Phone map** (with Maps on cluster): the brackets run out to the sides and the map fills the screen behind them.
+- **After dark** it dims. **Cabin lights:** choose *Match My Cluster* in Hazway Ambient and they follow its colour.
+- Tyre pressures and temperatures, oil, fuel, now playing, clock, range, outside temperature.
 
-<p align="center"><img src="docs/images/theme-turbine.png" width="900" alt="Turbine"></p>
-
-**Viper** - a fighter's head-up display over night-vision mountains: sliding speed and rev tapes, a ladder that banks in corners, a target lock for the shift point.
-
-<p align="center"><img src="docs/images/theme-viper.png" width="900" alt="Viper"></p>
-
-**Touge** - a Japanese woodblock of a mountain pass: one brush stroke round the red sun is the rev counter, and petals blow past with your speed.
-
-<p align="center"><img src="docs/images/theme-touge.png" width="900" alt="Touge"></p>
-
-**Arcade** - a 16-bit desert racer: the road runs with your speed and bends with the corners, and the car's brake lights come on with yours.
-
-<p align="center"><img src="docs/images/theme-arcade.png" width="900" alt="Arcade"></p>
+The brackets' shape follows the measurements published by [markwwd/BMW-Apps](https://github.com/markwwd/BMW-Apps) (MIT). No BMW artwork or font is used.
 
 ### Shift light
 
