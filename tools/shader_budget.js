@@ -209,7 +209,7 @@ module.exports = { measure, layer, compile, uniformVectors, READS_GOOD, READS_CR
 if (require.main === module) {
     // every effect layer of every built-in layout, at its real size (layouts are plain JSON)
     const fs = require('fs'), path = require('path');
-    const shaders = require('../shared/shaders');
+    const shaders = Object.assign({}, require('../shared/shaders'), require('../shared/shaders_art'));
     const root = path.join(__dirname, '..', 'apps');
     let worst = 'ok';
     const compiled = {}, used = {};
@@ -221,7 +221,7 @@ if (require.main === module) {
             let lay;
             try { lay = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (e) { console.log('X ' + app + '/' + f + ': ' + e.message); worst = 'crash'; return; }
             (lay.widgets || []).forEach((w) => {
-                const src = shaders[w.type];
+                const src = shaders[w.type === 'hzart' ? 'art_' + w.art : w.type];
                 if (!src) return;
                 if (compiler && !(w.type in compiled)) {
                     const b = compile(src);

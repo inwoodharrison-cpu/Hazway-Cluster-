@@ -38,6 +38,27 @@ Besides its own code, the app ships with:
 4c. The Outfit typeface (hud.pack, fonts/b_*): pre-rendered glyphs of Outfit, Copyright 2021 The Outfit Project Authors
    (https://github.com/Outfitio/Outfit-Fonts), under the SIL Open Font License 1.1 (the same licence text as below).
 
+4d. The art designs' typefaces, pre-rendered glyphs (hud.pack, fonts/ and art/), all under the SIL Open Font License 1.1
+   (the same licence text as below):
+   Bodoni Moda (t_big, t_val, t_np, t_nps):
+     Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)
+   Cinzel (t_lab, and in the Tourbillon picture):
+     Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+   Saira Stencil One (u_big, u_gear, u_val, and in the Turbine picture):
+     Copyright 2019 The Saira Stencil Project Authors (https://github.com/Omnibus-Type/Saira/SairaStencil)
+   Saira (u_lab, u_np, u_nps):
+     Copyright 2020 The Saira Project Authors (https://github.com/Omnibus-Type/Saira)
+   B612 Mono (v6_*, and in the Viper scales):
+     Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612)
+   Dela Gothic One (k_big, k_val, k_lab, k_np, k_nps, and in the Touge picture):
+     Copyright 2020 The Dela Gothic Project Authors (https://github.com/syakuzen/DelaGothic)
+   Yuji Boku (k_gear, and in the Touge picture):
+     Copyright 2021 The Yuji Project Authors (https://github.com/Kinutafontfactory/Yuji)
+   Kaisei Tokumin (in the Touge picture):
+     Copyright 2020 The Kaisei Project Authors (https://github.com/Font-Kai/Kaisei)
+   Press Start 2P (a_*):
+     Copyright 2012 The Press Start 2P Project Authors (cody@zone38.net), with Reserved Font Name "Press Start 2P".
+
 5. The pixel-diff text update in hud.js (changes(): only the rectangle that changed goes up the link) is
    adapted from PenguinDukeYDAuto/idrive7-EVAHUD (shared/eva_canvas.js): MIT, Copyright (c) 2026 DukeAPenguin.
    https://github.com/PenguinDukeYDAuto/idrive7-EVAHUD

@@ -70,6 +70,12 @@ class Control {
         if (follow && this.modeOriginal(key)) return { look: null, why: 'mode' };
         const m = follow ? this.modeLook(key) : null;
         if (m) return { look: m, why: 'mode' };
+        // a look of its own for the night; by day only BMW's light, if so set
+        if (this._night && this.modeOriginal('night')) return { look: null, why: 'night' };
+        const n = this._night ? this.modeLook('night') : null;
+        if (n) return { look: n, why: 'night' };
+        if (!this._night && this.settings.get('dayOff') === true) return { look: null, why: 'day' };
+        if (this._varied) return { look: copy(this._varied), why: 'vary' };
         return { look: this.look(), why: 'own' };
     }
 
@@ -78,9 +84,12 @@ class Control {
         this._mode = this.ambient ? this.ambient.mode() : null;
         this._sub = this.ambient && this.ambient.variant ? this.ambient.variant() : null;
         this._m = this.ambient && this.ambient.mActive ? this.ambient.mActive() : null;
-        const t = this.target();
-        if (this.settings.get('welcome') && t.look) this._show(Object.assign(copy(t.look), { kind: 'welcome', then: t.look }));
-        else this.apply();
+        this.shuffle();
+        this._welcome();
+        setInterval(() => {
+            const min = Number(this.settings.get('vary'));
+            if (min > 0 && !this._away && this.on() && Date.now() - this._variedAt >= min * 60000) { this.shuffle(); this.apply(); }
+        }, 15000);
         if (this.ambient) this.ambient.on('change', () => this.mode(this.ambient.mode(), this.ambient.variant ? this.ambient.variant() : null, this.ambient.mActive ? this.ambient.mActive() : null));
     }
 
@@ -101,9 +110,23 @@ class Control {
         this._away = on;
         this.log.info('ambient: ' + (on ? 'the car is parked: the car\'s own light' : 'someone is in the car: our colour again'));
         this.signals();
+        if (on) { this.apply(); return; }
+        this.shuffle();
+        this._welcome();
+    }
+    /** The look coming up (setting welcome, in the style of welcomeStyle), or just the look. */
+    _welcome() {
         const t = this.target();
-        if (!on && this.settings.get('welcome') && t.look) this._show(Object.assign(copy(t.look), { kind: 'welcome', then: t.look }));
+        if (this.settings.get('welcome') && t.look) this._show(Object.assign(copy(t.look), { kind: 'welcome', style: this.settings.get('welcomeStyle') || 'gentle', then: t.look }));
         else this.apply();
+    }
+    /** Setting vary: another animation (or a saved look) each start ('start') or every so many minutes; never the same twice. */
+    shuffle() {
+        const v = this.settings.get('vary');
+        if (!v || v === 'off') { this._varied = null; return; }
+        const was = this._varied && this._varied.name, all = Looks.LOOKS.map((l) => Looks.make(l.id)).concat(this.favs()).filter((l) => l.name !== was);
+        this._varied = Object.assign(all[Math.floor(Math.random() * all.length)]);
+        this._variedAt = Date.now();
     }
 
     /** The turn signals: 'left', 'right', 'both' (hazards) or null. */
@@ -147,8 +170,8 @@ class Control {
     }
     /** The car's day / night (statusDayNightChangeOver); null: not said yet. Setting nightDim: half as bright. */
     night(on) {
-        if (on != null) { this._night = !!on; }
-        this.lights.dim(this._night && this.settings.get('nightDim') !== false ? NIGHT : 1);
+        if (on != null && !!on !== this._night) { this._night = !!on; this.apply(); }
+        this.lights.dim(this._night && this.settings.get('nightDim') !== false ? Number(this.settings.get('nightLevel')) / 100 || NIGHT : 1);
     }
 
     apply() {
@@ -176,8 +199,13 @@ class Control {
     /** What the driver sees now, changed (patch) or replaced: the driving mode's look when that is the one on -> its mode, else null. */
     change(patch) {
         const t = this.target();
-        if (t.why !== 'mode') { this.setLook(patch); return null; }
-        const key = this.modeKey();
+        if (t.why === 'vary') {              // picked by hand: that, and no more shuffling
+            const l = patch.kind ? patch : Object.assign(t.look, copy(patch));
+            this._varied = null; this.settings.set('vary', 'off'); this.setLook(l); return null;
+        }
+        if (t.why === 'day') this.settings.set('dayOff', false);
+        if (t.why !== 'mode' && t.why !== 'night') { this.setLook(patch); return null; }
+        const key = t.why === 'night' ? 'night' : this.modeKey();
         this.setModeLook(key, patch.kind ? patch : Object.assign(t.look || this.look(), copy(patch)));
         return key;
     }

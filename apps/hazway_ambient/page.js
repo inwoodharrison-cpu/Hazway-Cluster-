@@ -1,21 +1,22 @@
 'use strict';
 /**
- * page.js - Hazway Ambient's centre screen, on the kit's canvas (1600 x 520): Colours, Animations, Driving modes and
- * My looks on the left, and always on the right what is on now: a live picture of both sides of the cabin, the
+ * page.js - Hazway Ambient's centre screen, on the kit's canvas (1600 x 520): Colours, Animations, Reactive, Maker,
+ * Modes and My looks on the left, and always on the right what is on now: a live picture of both sides of the cabin, the
  * brightness, the speed, save, and BMW's own light. Plain Node 8 (the car's 8.16.2).
  */
 const G = require('./kit/gauges');
 const themes = require('./kit/themes');
 const { FAMILIES, ALL, nameOf } = require('./colours');
-const { LOOKS, make } = require('./looks');
+const { LOOKS, REACTIVE, PAIRS, make } = require('./looks');
 const { FAVS } = require('./control');
 const S = require('./scenes');
 
 const W = 1600, H = 520;
 const C = { bg: '#04060a', text: '#f0f3f8', dim: '#8a96a8', faint: '#5a6678', blue: '#2973e0', blueHi: '#5a9bff', warn: '#ffb020', tile: '#ffffff0c', line: '#ffffff20' };
-const TABS = [['colours', 'Colours'], ['looks', 'Animations'], ['modes', 'Driving modes'], ['mine', 'My looks']];
-const MODES = { sport: 'Sport', comfort: 'Comfort', eco: 'Eco Pro', adaptive: 'Adaptive', hybrid: 'Hybrid', electric: 'Electric', sportPlus: 'Sport Plus', sportInd: 'Sport Individual', m1: 'M1', m2: 'M2' };
-const KIND = { solid: 'Still', drift: 'Drift', flow: 'Side to side', breathe: 'Breathing', ember: 'Glow', scanner: 'Scanner', heartbeat: 'Heartbeat', chase: 'Swap', party: 'Party', storm: 'Storm' };
+const TABS = [['colours', 'Colours'], ['looks', 'Animations'], ['react', 'Reactive'], ['maker', 'Maker'], ['modes', 'Modes'], ['mine', 'My looks']];
+const MODES = { night: 'Night', sport: 'Sport', comfort: 'Comfort', eco: 'Eco Pro', adaptive: 'Adaptive', hybrid: 'Hybrid', electric: 'Electric', sportPlus: 'Sport Plus', sportInd: 'Sport Individual', m1: 'M1', m2: 'M2' };
+const KIND = { revs: 'Follows the revs', speed: 'Follows your speed', corner: 'Follows the corners', warmup: 'Follows the engine', weather: 'Follows the weather', clock: 'Follows the clock', music: 'Follows the music', cluster: 'Follows the cluster',
+    pendulum: 'Pendulum', tide: 'Tide', solid: 'Still', drift: 'Drift', flow: 'Side to side', breathe: 'Breathing', ember: 'Glow', scanner: 'Scanner', heartbeat: 'Heartbeat', chase: 'Swap', party: 'Party', storm: 'Storm' };
 const PER_PAGE = 15, L = 40, LW = 1130, PX = 1200, PW = 360;
 
 Object.assign(themes.THEMES.m_tricolour, { sel: C.blue, selText: '#ffffff', accent2: C.blueHi, bg: C.bg });
@@ -34,6 +35,7 @@ class Page {
         this.ctx = ctx; this.app = app; this.c = app.control;
         this.tab = 'colours'; this.family = 0; this.page = 0; this.part = 'all';
         this.mix = { h: 214, s: 1 };
+        this.maker = { pal: [[122, 16, 255], [255, 160, 48]], at: 0, kind: 'flow' };
         this.toast = null; this.dirty = true; this.last = 0; this.del = false;
     }
     start() {
@@ -79,7 +81,7 @@ class Page {
             cv.target(x, 44, w, 46, () => { this.tab = id; this.del = false; this.kick(); }, 'tab:' + id, 19);
             x += w + 12;
         });
-        ({ colours: this.colours, looks: this.looks, modes: this.modes, mine: this.mine })[this.tab].call(this, cv, look);
+        ({ colours: this.colours, looks: this.looks, react: this.react, maker: this.make_, modes: this.modes, mine: this.mine })[this.tab].call(this, cv, look);
         this.panel(cv, look, now);
         if (this.toast && now < this.toast.until) {
             const tw = cv.textWidth(this.toast.text, 22, f('label')) + 48;
@@ -107,21 +109,23 @@ class Page {
     }
 
     colours(cv, look) {
-        const names = FAMILIES.map((x) => x.name).concat(['Mix my own']);
+        const names = FAMILIES.map((x) => x.name).concat(['Two-tone', 'Mix']);
         names.forEach((n, i) => {
-            const col = i % 2, row = Math.floor(i / 2), mix = i === FAMILIES.length;
-            const x = L + col * 134, y = 102 + row * 57, w = mix ? 260 : 126, on = i === this.family;
+            const col = i % 2, row = Math.floor(i / 2), mix = i === FAMILIES.length + 1, two = i === FAMILIES.length;
+            const x = L + col * 134, y = 102 + row * 57, w = 126, on = i === this.family;
             cv.roundRect(x, y, w, 49, 12, on ? '#ffffff26' : C.tile);
             if (on) cv.strokeRoundRect(x, y, w, 49, 12, 2, C.blueHi);
-            if (mix) for (let k = 0; k < 9; k++) cv.circle(x + 26 + k * 9, y + 25, 7, S.hsv(k * 40, 1, 1));
+            if (mix) for (let k = 0; k < 6; k++) cv.circle(x + 14 + k * 5, y + 25, 6, S.hsv(k * 60, 1, 1));
+            else if (two) { cv.circle(x + 16, y + 21, 7, [122, 16, 255]); cv.circle(x + 23, y + 29, 7, [255, 160, 48]); }
             else cv.circle(x + 20, y + 25, 9, FAMILIES[i].colours[0].rgb);
-            cv.text(n, x + (mix ? 118 : 36), y + 31, 18, on ? '#ffffff' : C.text, f('bold'));
+            cv.text(n, x + (mix ? 52 : 36), y + 31, 18, on ? '#ffffff' : C.text, f('bold'));
             cv.target(x, y, w, 49, () => { this.family = i; this.kick(); }, 'fam:' + i, 12);
         });
         const gx = L + 290, gw = LW - 290;
         [['all', 'Whole car'], ['upper', 'Upper lights'], ['lower', 'Lower lights']].forEach(([id, n], i) =>
             this.button(cv, gx + i * (gw / 3), 102, gw / 3 - 10, 44, n, this.part === id, () => { this.part = id; this.kick(); }, 'part:' + id));
-        if (this.family === FAMILIES.length) return this.mixer(cv, gx, gw);
+        if (this.family === FAMILIES.length + 1) return this.mixer(cv, gx, gw);
+        if (this.family === FAMILIES.length) return this.pairs(cv, look, gx, gw);
         const cur = look && look.kind === 'solid' ? (this.part === 'lower' ? look.lower.rgb : look.upper.rgb) : null;
         FAMILIES[this.family].colours.forEach((c, i) => {
             const w = gw / 5, x = gx + (i % 5) * w, y = 162 + Math.floor(i / 5) * 168;
@@ -130,6 +134,18 @@ class Page {
             const dark = luma(c.rgb) > 120;
             cv.text(fit(cv, c.name, 17, 'bold', w - 30), x + 12, y + 142, 17, dark ? '#05070b' : '#ffffff', f('bold'));
             cv.target(x, y, w - 10, 156, () => this.pick(c.rgb, c.name), 'col:' + c.name, 16);
+        });
+    }
+
+    /** Two-tone: the upper lights one colour, the lower ones another. */
+    pairs(cv, look, gx, gw) {
+        PAIRS.forEach((p, i) => {
+            const w = gw / 5, x = gx + (i % 5) * w, y = 162 + Math.floor(i / 5) * 168, now = this.c.target().look, br = now ? now.upper.bright : 90;
+            cv.roundRect(x, y, w - 10, 156, 16, p.lower);
+            cv.roundRect(x, y, w - 10, 78, 16, p.upper); cv.fillRect(x, y + 60, w - 10, 18, p.upper);
+            if (look && look.kind === 'solid' && same(look.upper.rgb, p.upper) && same(look.lower.rgb, p.lower)) cv.strokeRoundRect(x - 4, y - 4, w - 2, 164, 19, 3, '#ffffff');
+            cv.text(fit(cv, p.name, 16, 'bold', w - 30), x + 12, y + 142, 16, luma(p.lower) > 100 ? '#05070b' : '#ffffff', f('bold'));
+            cv.target(x, y, w - 10, 156, () => this.put({ kind: 'solid', name: p.name, speed: 2, upper: { rgb: p.upper, bright: br }, lower: { rgb: p.lower, bright: br } }), 'pair:' + i, 16);
         });
     }
 
@@ -177,13 +193,61 @@ class Page {
         for (let p = 0; p < pages; p++) this.button(cv, L + LW / 2 - pages * 65 + p * 130, 450, 120, 42, (p * PER_PAGE + 1) + ' - ' + Math.min(LOOKS.length, (p + 1) * PER_PAGE), p === this.page, () => { this.page = p; this.kick(); }, 'page:' + p);
     }
 
+    /* ---------------- Reactive ---------------- */
+
+    react(cv, look) {
+        const w = LW / 2;
+        REACTIVE.forEach((l, i) => {
+            const x = L + (i % 2) * w, y = 102 + Math.floor(i / 2) * 78, on = !!look && look.id === l.id;
+            cv.roundRect(x, y, w - 10, 70, 16, on ? '#ffffff26' : C.tile);
+            if (on) cv.strokeRoundRect(x, y, w - 10, 70, 16, 2.5, C.blueHi);
+            this.strip(cv, x + 14, y + 16, 110, 38, l.palette, 8);
+            cv.text(l.name, x + 140, y + 31, 21, C.text, f('bold'));
+            cv.text(fit(cv, l.about, 15, 'label', w - 170), x + 140, y + 54, 15, C.dim, f('label'));
+            cv.target(x, y, w - 10, 70, () => { const now = this.c.target().look; this.put(make(l.id, now ? now.upper.bright : 90)); }, 'look:' + l.id, 16);
+        });
+    }
+
+    /* ---------------- Maker: an animation of your own ---------------- */
+
+    make_(cv) {
+        const m = this.maker, max = 5, n = m.pal.length;
+        const use = () => { const now = this.c.target().look, c = { rgb: m.pal[0], bright: now ? now.upper.bright : 90 };
+            this.put({ kind: m.kind, name: 'My animation', palette: m.pal.map((p) => p.slice()), speed: now && now.speed || 2, upper: c, lower: Object.assign({}, c) }); };
+        cv.text('1  Colours, in order', L, 122, 18, C.dim, f('bold'));
+        const w = 150;
+        for (let i = 0; i < Math.min(max, n + 1); i++) {
+            const x = L + i * w, p = m.pal[i];
+            if (!p) {
+                cv.strokeRoundRect(x, 134, w - 10, 62, 16, 1.5, '#ffffff40');
+                cv.text('+ Add', x + (w - 10) / 2, 172, 20, C.blueHi, f('bold', { align: 'center' }));
+                cv.target(x, 134, w - 10, 62, () => { m.pal.push(S.hsv((i * 77 + 200) % 360, 1, 1)); m.at = i; use(); }, 'mk:add', 16);
+                continue;
+            }
+            cv.roundRect(x, 134, w - 10, 62, 16, p);
+            if (i === m.at) cv.strokeRoundRect(x - 4, 130, w - 2, 70, 19, 3, '#ffffff');
+            cv.target(x, 134, w - 10, 62, () => { m.at = i; this.kick(); }, 'mk:slot' + i, 16);
+        }
+        if (n > 2) this.button(cv, L + LW - 170, 142, 160, 46, 'Remove', false, () => { m.pal.splice(m.at, 1); m.at = Math.max(0, m.at - 1); use(); }, 'mk:del', 18);
+        cv.text('2  Change the picked one', L, 226, 18, C.dim, f('bold'));
+        for (let r = 0; r < 2; r++) for (let i = 0; i < 20; i++) {
+            const c = r && i > 17 ? (i === 18 ? [255, 200, 140] : [255, 255, 255]) : S.hsv(i * 18, r ? 0.55 : 1, 1), cw = (LW - 10) / 20, x = L + i * cw, y = 238 + r * 56;
+            cv.roundRect(x, y, cw - 6, 50, 10, c);
+            if (same(c, m.pal[m.at])) cv.strokeRoundRect(x - 2, y - 2, cw - 2, 54, 12, 3, '#ffffff');
+            cv.target(x, y, cw - 6, 50, () => { m.pal[m.at] = c; use(); }, 'mk:c' + r + '.' + i, 10);
+        }
+        cv.text('3  Movement', L, 376, 18, C.dim, f('bold'));
+        ['drift', 'flow', 'pendulum', 'tide', 'breathe', 'ember', 'scanner', 'heartbeat', 'chase', 'party', 'storm', 'revs', 'speed', 'corner'].forEach((k, i) =>
+            this.button(cv, L + (i % 7) * (LW / 7), 388 + Math.floor(i / 7) * 54, LW / 7 - 10, 46, { revs: 'With revs', speed: 'With speed', corner: 'In corners' }[k] || KIND[k], m.kind === k, () => { m.kind = k; use(); }, 'mk:k' + k, 17));
+    }
+
     /* ---------------- Driving modes ---------------- */
 
     modes(cv) {
         const set = this.ctx.settings, follow = set.get('follow') !== false;
-        cv.text('Tap Own look beside a mode. While the car is in that mode, whatever you pick stays with it.', L, 126, 19, C.dim, f('label'));
+        cv.text('Tap Own look beside a mode, or Night: whatever you pick then stays with it.', L, 126, 19, C.dim, f('label'));
         this.button(cv, L + LW - 200, 100, 190, 42, follow ? 'Follow modes: on' : 'Follow modes: off', follow, () => set.set('follow', !follow), 'follow', 17);
-        const rows = this.app.ambient.modes().slice(0, 5), h = Math.min(84, 330 / rows.length), on = this.c.modeKey();
+        const rows = this.app.ambient.modes().slice(0, 5).concat(['night']), h = Math.min(84, 330 / rows.length), t = this.c.target().why, on = t === 'night' ? 'night' : this.c.modeKey();
         rows.forEach((m, i) => {
             const y = 160 + i * h, l = this.c.modeLook(m), own = this.c.modeOriginal(m);
             cv.roundRect(L, y, LW - 10, h - 8, 14, m === on ? '#ffffff1c' : C.tile);
@@ -191,7 +255,7 @@ class Page {
             const my = y + (h - 8) / 2;
             cv.text(MODES[m] + (m === on ? '  · now' : ''), L + 20, my + 8, 23, C.text, f('bold'));
             if (l) this.strip(cv, L + 290, my - 13, 110, 26, l.kind === 'solid' ? [l.upper.rgb, l.lower.rgb] : l.palette, 8);
-            cv.text(l ? fit(cv, l.name || 'Your look', 19, 'label', 150) : own ? 'BMW\'s own light' : 'The usual look', L + (l ? 416 : 290), my + 7, 19, l || own ? C.text : C.dim, f('label'));
+            cv.text(l ? fit(cv, l.name || 'Your look', 19, 'label', 150) : own ? 'BMW\'s own light' : m === 'night' ? 'As by day' : 'The usual look', L + (l ? 416 : 290), my + 7, 19, l || own ? C.text : C.dim, f('label'));
             const bh = Math.min(48, h - 20), by = my - bh / 2;
             this.button(cv, L + 590, by, 180, bh, 'Own look', !!l, () => { this.c.setModeLook(m, this.c.target().look || this.c.look()); this.say(MODES[m] + ' has its own look now'); }, 'keep:' + m, 17);
             this.button(cv, L + 780, by, 150, bh, 'BMW\'s own', own, () => { this.c.setModeLook(m, 'original'); this.kick(); }, 'bmw:' + m, 17);
@@ -253,16 +317,16 @@ class Page {
         });
         const why = c.target().why, name = look ? look.name || nameOf(look.upper.rgb) || 'Your look' : 'BMW\'s own light';
         cv.text(fit(cv, name, 26, 'bold', PW - 48), PX + 24, 170, 26, C.text, f('bold'));
-        const sub = this.note() || (look ? KIND[look.kind] + (why === 'mode' ? ' · ' + MODES[c.modeKey()] : '') : 'Pick a colour or animation');
+        const sub = this.note() || (look ? KIND[look.kind] + (why === 'mode' ? ' · ' + MODES[c.modeKey()] : why === 'night' ? ' · Night' : why === 'vary' ? ' · Shuffle' : '') : 'Pick a colour or animation');
         cv.text(fit(cv, sub, 16, 'label', PW - 48), PX + 24, 194, 16, this.note() ? C.warn : C.dim, f('label'));
         if (look) {
             const b = look.upper.bright;
-            const step = (d) => () => { const n = Math.max(10, Math.min(100, b + d)); this.put({ upper: Object.assign({}, look.upper, { bright: n }), lower: Object.assign({}, look.lower, { bright: n }) }); };
+            const step = (d) => () => { const n = Math.max(5, Math.min(100, Math.round((b + d) / 10) * 10)); this.put({ upper: Object.assign({}, look.upper, { bright: n }), lower: Object.assign({}, look.lower, { bright: n }) }); };
             cv.text('Brightness', PX + 24, 232, 17, C.dim, f('bold'));
             this.button(cv, PX + 24, 242, 72, 48, '-', false, step(-10), 'br-', 28);
             for (let i = 0; i < 10; i++) cv.roundRect(PX + 110 + i * 14, 254, 10, 24, 4, i < b / 10 ? C.blue : '#ffffff18');
             this.button(cv, PX + PW - 96, 242, 72, 48, '+', false, step(10), 'br+', 28);
-            if (S.moves(look)) {
+            if (S.moves(look) && S.REACT.slice(0, 6).indexOf(look.kind) < 0) {
                 cv.text('Speed', PX + 24, 322, 17, C.dim, f('bold'));
                 [[1, 'Slow'], [2, 'Normal'], [3, 'Fast']].forEach(([n, s], i) => this.button(cv, PX + 24 + i * 106, 332, 100, 44, s, look.speed === n, () => this.put({ speed: n }), 'speed:' + n, 17));
             }

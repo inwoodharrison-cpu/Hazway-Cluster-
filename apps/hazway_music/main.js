@@ -85,7 +85,7 @@ class App {
 
     /** The song and its timed lyrics for Hazway Cluster (share.js). */
     _share() {
-        try { this.share.update(this.current(), this.lyrics.state, this.ctx.settings.get('lyricsOffset')); } catch (e) { this.log.warn('share: ' + (e.message || e)); }
+        try { const np = this.current(), img = np && this.art ? this.art.forSong(np) : null; this.share.update(np, this.lyrics.state, this.ctx.settings.get('lyricsOffset'), img && img.tint); } catch (e) { this.log.warn('share: ' + (e.message || e)); }
     }
 
     /** With Spotify linked: the playlists' songs' lyrics fetched ahead, slowly, about once every 6 hours. */

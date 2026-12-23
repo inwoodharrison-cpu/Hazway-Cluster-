@@ -1,8 +1,8 @@
 {
   "id": "hazway_cluster",
   "title": "Hazway Cluster",
-  "description": "Hazway: an original instrument cluster in black, white and Portimao Blue with the Hazway logo, for iDrive 7 (MGU). Hazway for everyday, Hazway Track (torque in Nm, power in bhp, 0-60 timer, boost) in Sport and Sport Plus, a Portimao Blue shift light, now playing (Spotify and the rest) on both layouts, and a start-up animation where the H draws itself in.",
-  "version": "2.6.5",
+  "description": "Hazway: seven original instrument clusters with the Hazway logo, for iDrive 7 (MGU): Hazway and Hazway Track in black, white and Portimao Blue, and five art designs: Tourbillon (purple and gold watch), Turbine (titanium jet engine), Viper (night-vision fighter HUD), Touge (Japanese woodblock) and Arcade (16-bit desert racer). Hazway for everyday, Hazway Track (torque in Nm, power in bhp, 0-60 timer, boost) in Sport and Sport Plus, a Portimao Blue shift light, now playing (Spotify and the rest) on both layouts, and a start-up animation where the H draws itself in.",
+  "version": "3.0.0",
   "vendor": "custom",
   "loggingId": "HZC1",
   "autostart": true,
@@ -14,6 +14,7 @@
     "hud_themes.js",
     "layouts.js",
     "shaders.js",
+    "shaders_art.js",
     "icons.js",
     "shift_score.js",
     "demo_script.js",
@@ -131,6 +132,26 @@
           "Hazway Track"
         ],
         [
+          "tourbillon",
+          "Tourbillon"
+        ],
+        [
+          "turbine",
+          "Turbine"
+        ],
+        [
+          "viper",
+          "Viper"
+        ],
+        [
+          "touge",
+          "Touge"
+        ],
+        [
+          "arcade",
+          "Arcade"
+        ],
+        [
           "grid",
           "Calibration grid"
         ]
@@ -159,6 +180,26 @@
         [
           "hazway_track",
           "Hazway Track"
+        ],
+        [
+          "tourbillon",
+          "Tourbillon"
+        ],
+        [
+          "turbine",
+          "Turbine"
+        ],
+        [
+          "viper",
+          "Viper"
+        ],
+        [
+          "touge",
+          "Touge"
+        ],
+        [
+          "arcade",
+          "Arcade"
         ]
       ]
     },
@@ -179,6 +220,26 @@
         [
           "hazway_track",
           "Hazway Track"
+        ],
+        [
+          "tourbillon",
+          "Tourbillon"
+        ],
+        [
+          "turbine",
+          "Turbine"
+        ],
+        [
+          "viper",
+          "Viper"
+        ],
+        [
+          "touge",
+          "Touge"
+        ],
+        [
+          "arcade",
+          "Arcade"
         ]
       ]
     },
@@ -199,6 +260,26 @@
         [
           "hazway_track",
           "Hazway Track"
+        ],
+        [
+          "tourbillon",
+          "Tourbillon"
+        ],
+        [
+          "turbine",
+          "Turbine"
+        ],
+        [
+          "viper",
+          "Viper"
+        ],
+        [
+          "touge",
+          "Touge"
+        ],
+        [
+          "arcade",
+          "Arcade"
         ]
       ]
     },
@@ -223,6 +304,26 @@
         [
           "hazway_track",
           "Hazway Track"
+        ],
+        [
+          "tourbillon",
+          "Tourbillon"
+        ],
+        [
+          "turbine",
+          "Turbine"
+        ],
+        [
+          "viper",
+          "Viper"
+        ],
+        [
+          "touge",
+          "Touge"
+        ],
+        [
+          "arcade",
+          "Arcade"
         ]
       ]
     },
@@ -247,6 +348,26 @@
         [
           "hazway_track",
           "Hazway Track"
+        ],
+        [
+          "tourbillon",
+          "Tourbillon"
+        ],
+        [
+          "turbine",
+          "Turbine"
+        ],
+        [
+          "viper",
+          "Viper"
+        ],
+        [
+          "touge",
+          "Touge"
+        ],
+        [
+          "arcade",
+          "Arcade"
         ]
       ]
     },

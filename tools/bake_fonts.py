@@ -26,6 +26,7 @@ APPS = os.path.join(HERE, '..', 'apps')
 
 UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 DIGITS = '0123456789'
+ASCII = ''.join(chr(i) for i in range(32, 127))
 LOWER = 'abcdefghijklmnopqrstuvwxyz'
 # HUD Widgets, fitted to the part of the 800x480 HUD the driver can see (485x278 from the Nov 5 2026 grid
 # photo; 560x280 since Nov 9, the sizes stayed): hero 140 -> 96, big 42 -> 34, mid 30 -> 24; label and small stay, BMW's own "mph" is that size.
@@ -124,6 +125,31 @@ HAZWAY_FONTS = CLUSTER_FONTS + [
     ('h_mid', 'Outfit[wght].ttf', 52, DIGITS + '.:-+', 0, 'Light'),
     ('h_big', 'Outfit[wght].ttf', 210, DIGITS + '-', 0, 'Light'),
     ('h_bgear', 'Outfit[wght].ttf', 210, DIGITS + 'PRNDSM-', 0, 'Light'),
+    # the art designs: Tourbillon (Bodoni Moda, Cinzel), Turbine (Saira Stencil One, Saira), Viper (B612 Mono, drawn for
+    # cockpits), Touge (Dela Gothic One, Yuji Boku), Arcade (Press Start 2P, only at multiples of its 8 px)
+    ('t_big', 'BodoniModa[opsz,wght].ttf', 104, DIGITS + 'PRNDSM-', 0, 'SemiBold'),
+    ('t_val', 'BodoniModa[opsz,wght].ttf', 30, DIGITS + '.:-+° ' + UPPER + LOWER, 0, 'SemiBold'),
+    ('t_lab', 'Cinzel[wght].ttf', 19, UPPER + LOWER + DIGITS + ' ./°-', 0, [600]),
+    ('t_np', 'BodoniModa[opsz,wght].ttf', 32, ASCII, 0, 'Medium'),
+    ('t_nps', 'BodoniModa[opsz,wght].ttf', 24, ASCII, 0, 'Medium'),
+    ('u_big', 'SairaStencilOne-Regular.ttf', 170, DIGITS + '-'),
+    ('u_gear', 'SairaStencilOne-Regular.ttf', 142, DIGITS + 'PRNDSM-'),
+    ('u_val', 'SairaStencilOne-Regular.ttf', 52, DIGITS + '.:-+'),
+    ('u_lab', 'Saira[wdth,wght].ttf', 23, UPPER + LOWER + DIGITS + ' ./°-', 0, 'SemiBold'),
+    ('u_np', 'Saira[wdth,wght].ttf', 32, ASCII, 0, 'SemiBold'),
+    ('u_nps', 'Saira[wdth,wght].ttf', 24, ASCII, 0, 'SemiBold'),
+    ('v6_big', 'B612Mono-Bold.ttf', 92, DIGITS + 'PRNDSM-'),
+    ('v6_val', 'B612Mono-Bold.ttf', 26, ASCII + '°'),
+    ('v6_lab', 'B612Mono-Regular.ttf', 21, ASCII + '°'),
+    ('k_big', 'DelaGothicOne-Latin.ttf', 172, DIGITS + '-'),
+    ('k_gear', 'YujiBoku-Latin.ttf', 290, DIGITS + 'PRND-'),
+    ('k_val', 'DelaGothicOne-Latin.ttf', 38, DIGITS + '.:-+'),
+    ('k_lab', 'DelaGothicOne-Latin.ttf', 21, UPPER + LOWER + DIGITS + ' ./°-'),
+    ('k_np', 'DelaGothicOne-Latin.ttf', 25, ASCII),
+    ('k_nps', 'DelaGothicOne-Latin.ttf', 19, ASCII),
+    ('a_big', 'PressStart2P-Regular.ttf', 96, DIGITS + 'PRNDSM-'),
+    ('a_val', 'PressStart2P-Regular.ttf', 24, ASCII + '°'),
+    ('a_lab', 'PressStart2P-Regular.ttf', 16, ASCII + '°'),
 ]
 TRACK = {'h_logo': 30, 'h_mode': 4}   # px added to every advance: the wordmark's and the drive mode's letter-spacing
 FONTS = {'idrive_hud_widgets': HUD_FONTS, 'cluster_themes': CLUSTER_FONTS, 'hazway_cluster': HAZWAY_FONTS}
@@ -138,7 +164,9 @@ def bake(out, name, file, size, chars, stroke=0, weight=None, subs=None, tuck=''
     tuck: characters added to a font after layouts were built on its cell height (° on value / y_val, Nov 7 2026):
     they don't count towards the cell, and one that rises above it is drawn lower so its top meets the cell's."""
     font = ImageFont.truetype(os.path.join(SRC, file), size)
-    if weight: font.set_variation_by_name(weight)
+    # a named instance, or its axes' values (Cinzel names only some of its weights)
+    if isinstance(weight, list): font.set_variation_by_axes(weight)
+    elif weight: font.set_variation_by_name(weight)
     subs = subs or {}
     glyph = lambda c: subs.get(c, c)
     ink = [c for c in chars if c != ' ']

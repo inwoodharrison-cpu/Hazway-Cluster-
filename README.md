@@ -22,6 +22,30 @@ An original design, not a copy of any BMW cluster:
 
 The same style for spirited driving: a smaller H, and in the middle live **torque in Nm** and **power in bhp**, each with a bar that fills as you accelerate and holds its peak for a moment. The 0-60 mph timer (with your best) sits under the speed, boost and oil temperature under the gear. Torque comes from the car's own engine torque signal; power is worked out from torque and revs, and the bars are scaled to the B58's 500 Nm and 285 kW (`config.engine` in app.json).
 
+### Five art designs
+
+Pick one on the app's **Themes** page, or a different one for each drive mode in Settings. All show speed, gear, revs, shift light, fuel, oil temperature, now playing, clock, range and outside temperature, in mph or km/h.
+
+**Tourbillon** - a grand complication in purple guilloche and gold: the cage and gears turn with the revs.
+
+<p align="center"><img src="docs/images/theme-tourbillon.png" width="900" alt="Tourbillon"></p>
+
+**Turbine** - a jet engine in raw titanium: the fan spins and heats to white with the revs, with boost, torque and power beside it.
+
+<p align="center"><img src="docs/images/theme-turbine.png" width="900" alt="Turbine"></p>
+
+**Viper** - a fighter's head-up display over night-vision mountains: sliding speed and rev tapes, a ladder that banks in corners, a target lock for the shift point.
+
+<p align="center"><img src="docs/images/theme-viper.png" width="900" alt="Viper"></p>
+
+**Touge** - a Japanese woodblock of a mountain pass: one brush stroke round the red sun is the rev counter, and petals blow past with your speed.
+
+<p align="center"><img src="docs/images/theme-touge.png" width="900" alt="Touge"></p>
+
+**Arcade** - a 16-bit desert racer: the road runs with your speed and bends with the corners, and the car's brake lights come on with yours.
+
+<p align="center"><img src="docs/images/theme-arcade.png" width="900" alt="Arcade"></p>
+
 ### Shift light
 
 A row of Portimao Blue segments along the top fills from both ends in towards the logo as you near the shift point, then the whole row flashes. By default it counts in over the last second before the shift point, by how fast the revs are climbing; Settings → Shift lights can set it to a fixed rpm band instead. Set your redline and shift point in Settings.
@@ -66,9 +90,13 @@ It needs a Spotify app of your own (free, at developer.spotify.com, needs Premiu
 
 <img src="apps/hazway_ambient/icon.png" width="72" align="left" alt="Hazway Ambient icon">
 
-The cabin's ambient light, the Hazway way: **120 named colours** in 12 families, a mixer for **any other colour**, and **30 animated looks** (Hazway, Aurora, Dubai Nights, Synthwave, Lava, Thunderstorm ...), each at three speeds.
+The cabin's ambient light, the Hazway way: **120 named colours** in 12 families, a mixer for **any other colour**, and **50 animated looks** (Hazway, Aurora, Dubai Nights, Synthwave, Lava, Thunderstorm ...), each at three speeds. **Reactive** looks follow the revs, your speed, the corners, the engine warming up, the weather, the time, the album cover in Hazway Music or your Hazway Cluster theme. The **Maker** builds your own from up to five colours and 14 movements. There are two-tone pairs, a look for the night, shuffle, and three welcome effects.
 
 <p align="center"><img src="docs/images/ambient-looks.png" width="900" alt="Hazway Ambient: animations"></p>
+
+<p align="center"><img src="docs/images/ambient-react.png" width="900" alt="Hazway Ambient: reactive looks"></p>
+
+<p align="center"><img src="docs/images/ambient-maker.png" width="900" alt="Hazway Ambient: make your own"></p>
 
 - **Whole car, or upper and lower lights** each in their own colour, with brightness in steps of 10%.
 - **Driving modes:** Sport starts out red (Lava); any mode can have its own look, BMW's own light, or the usual one.

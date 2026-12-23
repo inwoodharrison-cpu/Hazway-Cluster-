@@ -19,13 +19,19 @@
  *   chase      the two sides swap colours                (lively)
  *   party      a new colour every beat                   (lively)
  *   storm      dark clouds, now and then a soft flash    (lively)
- *   welcome    the look coming up, once (then the look)
+ *   pendulum   the two sides swap colours, softly
+ *   tide       a slow wave of light from side to side while the colours drift
+ *   welcome    the look coming up, once (then the look): style 'gentle', 'sweep' or 'bloom'
+ *
+ * The reactive ones follow the car (live.js, eased, so they glide): revs, speed, corner (the side the car leans on),
+ * warmup (engine), weather (outside), clock (time of day), music (the cover's colour), cluster (Hazway Cluster's theme).
  *
  * While the car moves the lively ones hold back: the same colours as a slow drift (setMoving). Changes stay under
  * three a second whatever the speed.
  */
 const LIVELY = ['heartbeat', 'chase', 'party', 'storm'];
-const KINDS = ['solid', 'drift', 'flow', 'breathe', 'ember', 'scanner'].concat(LIVELY);
+const REACT = ['revs', 'speed', 'corner', 'warmup', 'weather', 'clock', 'music', 'cluster'];
+const KINDS = ['solid', 'drift', 'flow', 'pendulum', 'tide', 'breathe', 'ember', 'scanner'].concat(LIVELY, REACT);
 const PERIOD = { 1: 1.7, 2: 1, 3: 0.6 };
 const WELCOME_MS = 3000;
 
@@ -38,7 +44,10 @@ const hex = (rgb) => '#' + rgb.map((x) => ('0' + Math.max(0, Math.min(255, x | 0
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const wrap = (x, n) => ((x % n) + n) % n;
 
-let moving = false, decorLower = false;
+let moving = false, decorLower = false, live = {}, driverLeft = false;
+/** What the reactive looks follow: { rpm, speed km/h, gLat, engine deg C, outside deg C, music, cluster: palettes }. */
+function setLive(v) { live = v || {}; }
+function setDrive(v) { driverLeft = v === 'lhd'; }
 /** The car moves (true) or stands: the lively animations hold back meanwhile. */
 function setMoving(v) { moving = !!v; }
 function setDecor(v) { decorLower = v === 'lower'; }
@@ -54,6 +63,12 @@ function along(pal, x) {
     const e = clamp01((f - 0.2) / 0.8);
     return mix(pal[i], pal[(i + 1) % n], e * e * (3 - 2 * e));
 }
+/** The palette from its first colour (0) to its last (1), in 40 steps: a light at rest is not written again. */
+function ramp(pal, f) {
+    const x = Math.round(clamp01(f) * 40) / 40 * (pal.length - 1), i = Math.min(pal.length - 2, Math.floor(x));
+    return pal.length < 2 ? pal[0] : mix(pal[i], pal[i + 1], x - i);
+}
+const span = (v, a, b, none) => (typeof v === 'number' ? (v - a) / (b - a) : none);
 /** 0..1, smooth, never quite repeating. */
 const wander = (t, k) => 0.5 + 0.25 * Math.sin(t / 830 + k * 2.1) + 0.15 * Math.sin(t / 370 + k * 4.7) + 0.1 * Math.sin(t / 1910 + k);
 
@@ -68,6 +83,24 @@ function lightAt(look, light, t) {
     switch (kind) {
     case 'drift': return out(along(pal, t / (5000 * k * slow)), 1);
     case 'flow': return out(along(pal, t / (4500 * k) + side * 0.8), 1);
+    case 'pendulum': {
+        const f = 0.5 - 0.5 * Math.cos(2 * Math.PI * t / (7000 * k)), n = Math.floor(t / (7000 * k)) * 2;
+        const a = pal[n % pal.length], b = pal[(n + 1) % pal.length];
+        return out(side ? mix(a, b, f) : mix(b, a, f), 1);
+    }
+    case 'tide': return out(along(pal, t / (9000 * k)), 0.55 + 0.45 * Math.sin(2 * Math.PI * t / (6500 * k) + side * 1.9));
+    case 'revs': return out(ramp(pal, span(live.rpm, 900, 6500, 0)), 1);
+    case 'speed': return out(ramp(pal, span(live.speed, 0, 150, 0)), 1);
+    case 'corner': {
+        const g = clamp01((Math.abs(live.gLat || 0) - 0.04) / 0.45), toLeft = (live.gLat || 0) > 0;
+        const mine = (side === 1) === (toLeft === driverLeft), f = Math.round(g * 20) / 20;
+        return out(mine ? ramp(pal, f) : pal[0], mine ? 0.5 + 0.5 * f : 0.5 - 0.3 * f);
+    }
+    case 'warmup': return out(ramp(pal, span(live.engine, 20, 90, 0)), 1);
+    case 'weather': return out(ramp(pal, span(live.outside, 0, 40, 0.5)), 1);
+    case 'clock': { const d = new Date(), h = d.getHours() + d.getMinutes() / 60; return out(ramp(pal, h / 24), 1); }
+    case 'music': return out(along(live.music || pal, t / (6000 * k) + side * 0.7), 1);
+    case 'cluster': return out(along(live.cluster || pal, t / (6000 * k) + side * 0.8), 1);
     case 'breathe': {
         const T = 5200 * k, f = 0.5 - 0.5 * Math.cos(2 * Math.PI * t / T);
         return out(pal[Math.floor(t / T) % pal.length], 0.12 + 0.88 * f);
@@ -93,11 +126,13 @@ function lightAt(look, light, t) {
         return { rgb: mix(along(pal, t / 9000), [200, 220, 255], f * 0.8), bright: Math.round(top * (0.4 + 0.45 * f)) };
     }
     case 'welcome': {
-        const f = clamp01((t - side * 500) / (WELCOME_MS - 700));
-        return out(pal[0], f * f * (3 - 2 * f));
+        const ease = (f) => f * f * (3 - 2 * f);
+        if (look.style === 'sweep') return out(pal[0], ease(clamp01((t - side * 1300) / 1300)));
+        if (look.style === 'bloom') return out(mix([255, 235, 210], pal[0], ease(clamp01((t - 1300) / 1300))), ease(clamp01(t / 1300)));
+        return out(pal[0], ease(clamp01((t - side * 500) / (WELCOME_MS - 700))));
     }
     default: return own;
     }
 }
 
-module.exports = { KINDS, LIVELY, lightAt, setDecor, setMoving, partOf, lasts, moves, lively, hsv, hex, mix, along };
+module.exports = { KINDS, LIVELY, REACT, setLive, setDrive, lightAt, setDecor, setMoving, partOf, lasts, moves, lively, hsv, hex, mix, along };

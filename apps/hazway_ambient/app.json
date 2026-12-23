@@ -1,8 +1,8 @@
 {
   "id": "hazway_ambient",
   "title": "Hazway Ambient",
-  "description": "Hazway Ambient: the cabin's ambient light in 120 colours or any you mix, 30 animated looks, and a look of its own for each driving mode, in the Hazway style.",
-  "version": "1.0.0",
+  "description": "Hazway Ambient: the cabin's ambient light in 120 colours or any you mix, 50 animated looks, 10 that follow the car (revs, speed, corners, engine warm-up, weather, music, your Hazway Cluster theme), a maker for your own animations, and a look of its own for each driving mode and the night, in the Hazway style.",
+  "version": "1.1.0",
   "vendor": "custom",
   "loggingId": "HZA1",
   "iconGlyph": "HZA",
@@ -61,6 +61,19 @@
     "de.bmw.infotainment.vehicle.Vehicle2": {
       "_optional": "the car's speed: driven (for a car that does not say it is locked and left), and the light show only standing still",
       "statusCarSpeed2": "rs"
+    },
+    "de.bmw.infotainment.vehicle.CDS": {
+      "_optional": "reactive looks: the revs and the engine's temperature",
+      "statusEngineSpeed2": "rs",
+      "statusEngineTemperature": "rs"
+    },
+    "de.bmw.infotainment.vehicle.CDS2": {
+      "_optional": "reactive looks: cornering",
+      "statusLateralAccelerationMassCenter": "rs"
+    },
+    "de.bmw.infrastructure.EnvironmentalInformation": {
+      "_optional": "reactive looks: the outside temperature",
+      "ExteriorTemperature": "s"
     }
   },
   "screens": [
@@ -90,10 +103,84 @@
       "default": true
     },
     {
+      "key": "welcomeStyle",
+      "label": "How it comes up",
+      "type": "choice",
+      "default": "gentle",
+      "options": [
+        [
+          "gentle",
+          "Gently"
+        ],
+        [
+          "sweep",
+          "Sweep across"
+        ],
+        [
+          "bloom",
+          "Warm white first"
+        ]
+      ]
+    },
+    {
+      "key": "vary",
+      "label": "Shuffle the looks",
+      "type": "choice",
+      "default": "off",
+      "options": [
+        [
+          "off",
+          "Off"
+        ],
+        [
+          "start",
+          "New one each start"
+        ],
+        [
+          "5",
+          "Every 5 min"
+        ],
+        [
+          "15",
+          "Every 15 min"
+        ],
+        [
+          "30",
+          "Every 30 min"
+        ]
+      ]
+    },
+    {
       "key": "nightDim",
       "label": "Dimmer at night",
       "type": "bool",
       "default": true
+    },
+    {
+      "key": "nightLevel",
+      "label": "Brightness at night",
+      "type": "choice",
+      "default": "50",
+      "options": [
+        [
+          "25",
+          "25%"
+        ],
+        [
+          "50",
+          "50%"
+        ],
+        [
+          "75",
+          "75%"
+        ]
+      ]
+    },
+    {
+      "key": "dayOff",
+      "label": "By day, BMW's own light (mine only at night)",
+      "type": "bool",
+      "default": false
     },
     {
       "key": "keep",

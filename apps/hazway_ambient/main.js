@@ -1,10 +1,11 @@
 'use strict';
 /**
- * Hazway Ambient: the cabin's ambient light in 120 colours (and any other), 30 animated looks, and a look for each
- * driving mode. It runs from the head unit's start, so the light is on with the app closed.
+ * Hazway Ambient: the cabin's ambient light in 120 colours (and any other), 50 animated looks, ten that follow the
+ * car, an animation maker, and a look for each driving mode and the night. It runs from the head unit's start, so the light is on with the app closed.
  *
  *   colours.js / looks.js   the library            scenes.js   what each light shows at a moment
  *   control.js              which look is on       page.js     the centre screen
+ *   live.js                 what the reactive looks follow: revs, speed, cornering, temperatures, music, the cluster
  *   lights.js, lin.js       the light modules, written through the body controller (from Ambient config, MIT)
  *   ambient.js              BMW's own ambient light status and the driving mode (from Ambient config, MIT)
  *   link.js, condition.js   the newer kit's diagnostic link, which sends nothing once the car is locked and left
@@ -17,6 +18,7 @@ const { Lights } = require('./lights');
 const { Control } = require('./control');
 const { Others } = require('./others');
 const { Page } = require('./page');
+const { Live } = require('./live');
 const S = require('./scenes');
 
 const FIND_LATER_MS = 5000;          // lights known from an earlier start: read again once the first colour is out
@@ -38,6 +40,7 @@ async function background(bg) {
     const diag = await new Diag(signals, log).init();
     diag.quiet = true; diag.busyLog = false;
     S.setDecor(settings.get('decorWith'));
+    S.setDrive(settings.get('drive'));
     const fails = () => Number(settings.get('lightsReadFails')) || 0;
     const lights = new Lights({ diag, log, known: settings.get('lightsKnown'), writeFirst: fails() >= READ_FAILS });
     const control = new Control({ settings, lights, ambient, log });
@@ -47,6 +50,9 @@ async function background(bg) {
     ambient.on('change', sync);
     sync();
     control.start();
+    const live = new Live({ signals, log });
+    live.need = () => { const l = control.target().look; return l && S.REACT.indexOf(l.kind) >= 0 ? l.kind : null; };
+    live.start();
     lights.on('change', () => ambient.inventory(lights.state));
     lights.on('found', (l) => settings.set('lightsKnown', l));
 
@@ -90,6 +96,7 @@ async function background(bg) {
             const k = v && v.speedVehicleCentreOfGravity;
             if (typeof k !== 'number' || k === 65535) return;
             const kmh = k * 0.015625;
+            live.speed(kmh);
             if (kmh > 1) active();
             const m = moving ? kmh > 1 : kmh > 5;
             if (m !== moving) { moving = m; S.setMoving(m); lights.emit('change'); }
@@ -104,7 +111,10 @@ async function background(bg) {
     }, log).catch(quiet('doors'));
 
     settings.onChange((key) => {
-        if (key === 'nightDim') control.night(null);
+        if (key === 'nightDim' || key === 'nightLevel') control.night(null);
+        if (key === 'drive') S.setDrive(settings.get('drive'));
+        if (key === 'vary') { control.shuffle(); control.apply(); }
+        if (key === 'dayOff') control.apply();
         if (key === 'decorWith') { S.setDecor(settings.get('decorWith')); lights.redraw(); }
         if (key === 'follow') control.apply();
         if (['turnGlow', 'doorRed', 'drive', 'footwellDoor'].indexOf(key) >= 0) control.signals();
@@ -116,7 +126,7 @@ async function background(bg) {
     others.on('change', beside);
     beside();
 
-    return { ambient, lights, control, others, active, find, moving: () => moving };
+    return { ambient, lights, control, live, others, active, find, moving: () => moving };
 }
 
 mgu.run({

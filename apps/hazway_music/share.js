@@ -5,7 +5,7 @@
  * this app's data folder (only when the song, the lyrics or the position's anchor changes: a seek, a pause), whichever
  * the cluster can read. The cluster works out the line itself from the anchor, so it is in time between writes.
  *
- *   { v: 1, title, artist, lines: [[t, text]], offset, pos, at, playing, written }
+ *   { v: 1, title, artist, tint, lines: [[t, text]], offset, pos, at, playing, written }
  */
 const fs = require('fs');
 const path = require('path');
@@ -19,17 +19,18 @@ class Share {
         try { fs.mkdirSync(TMP_DIR); fs.chmodSync(TMP_DIR, 0o777); } catch (e) { /* there, or not allowed */ }
     }
     /** np: app.current(); L: lyrics state; offset: the timing setting (s). */
-    update(np, L, offset) {
+    update(np, L, offset, tint) {
         const now = Date.now();
         const timed = np && L && L.status === 'synced' && L.lines && L.lines.length;
         const rec = {
             v: 1, title: np ? np.title : '', artist: np ? np.artist : '',
+            tint: tint || null,                  // the cover's main colour [r, g, b], for Hazway Ambient's "Album Colours"
             lines: timed ? L.lines.map((x) => [Math.round(x.t * 100) / 100, x.text]) : [],
             offset: Number(offset) || 0, pos: np ? np.position || 0 : 0, at: now, playing: !!(np && np.playing), written: now,
         };
         const p = this.last;
         const predicted = p ? p.pos + (p.playing ? (now - p.at) / 1000 : 0) : 0;
-        const changed = !p || p.title !== rec.title || p.lines.length !== rec.lines.length || p.offset !== rec.offset
+        const changed = !p || p.title !== rec.title || String(p.tint) !== String(rec.tint) || p.lines.length !== rec.lines.length || p.offset !== rec.offset
             || p.playing !== rec.playing || Math.abs(predicted - rec.pos) > 0.6;
         if (changed) { this.last = rec; this._write(1, rec); }
         if (changed || now - this.lastTmp > 3000) { this.lastTmp = now; this._write(0, Object.assign({}, this.last, { written: now })); }

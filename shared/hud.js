@@ -117,6 +117,10 @@
  *             out exactly as text, but drawn by the GPU from the font's picture (an R8 asset sent once): a new value is
  *             one short message and is looked at every tick. For the speed and gear, which as text sent up to 280 KB of
  *             pixels a change through the shared upload budget. Falls back to text if the service refuses the asset.
+ *   hzart     effect layer (shaders_art.js): one of Hazway's art designs, "art": tourbillon | turbine | viper | touge | arcade,
+ *             over pictures sent once (hud/art/<"pictures", {units} = us | metric>.json, made by tools/art). "phaseM" metres a
+ *             cycle of what moves with the road, "idle" cycles a second standing, "intro" ms. Refused pictures: the plain
+ *             Hazway layout is shown instead.
  *   meter     effect layer (shaders.js meter): a segmented bar, "signal" between "min" and "max" (raw units: km/h, C,
  *             bar, rpm), "segments" (20), "gap" px (4), "vertical": true fills upward; "colors" [3 roles] lit below
  *             "at"[0] / up to "at"[1] / past it (fractions of the bar), "trackColor" (track); "peak": ms (true = 3 s)
@@ -235,7 +239,7 @@
  *
  * Text tokens: {{speed}} {{u:speed}} {{oil}} {{coolant}} {{boost}} {{u:boost}} {{rpm}}
  * {{gear}} (P / R / N, D3 / S3 / M3 by the shifter programme, or just 3 when the selector position is unknown), {{gearnum}} (3, or P / R / N)
- * {{spd:<i>}} (speed scale label i of SPEED_SCALE: 0..200 mph, 0..320 km/h) {{range}} {{u:distLc}} (mi, km) {{u:dist}} (MI, KM) {{ambient}} (outside, signed: +75) {{u:speedLc}} (mph, km/h) {{speed2}} {{u:speed2Lc}} {{u:speed2}} (the speed in the other unit) {{mediaTitle}} {{mediaArtist}} {{mediaElapsed}} {{mediaLeft}} (now playing, HmiMediaState; empty without) {{ampmLc}} (am, pm) {{torque}} {{u:torque}} (lb-ft, Nm) {{torquePct}} {{powerPct}} (% of config.engine's peak) {{boostHi}} {{boostMid}}
+ * {{spd:<i>}} (speed scale label i of SPEED_SCALE: 0..200 mph, 0..320 km/h) {{range}} {{u:distLc}} (mi, km) {{u:dist}} (MI, KM) {{ambient}} (outside, signed: +75) {{u:speedLc}} (mph, km/h) {{speed2}} {{u:speed2Lc}} {{u:speed2}} (the speed in the other unit) {{mediaTitle}} {{mediaArtist}} {{mediaElapsed}} {{mediaLeft}} (now playing, HmiMediaState; empty without) {{ampmLc}} (am, pm) {{torque}} {{u:torque}} (lb-ft, Nm) {{u:power}} (hp, kW) {{torquePct}} {{powerPct}} (% of config.engine's peak) {{boostHi}} {{boostMid}}
  * (gauge labels for 1.4 / 0.7 bar in the display unit) {{stage}} (P R N, D / S / M by the shifter programme) {{gearInD}} (gear number while in D) {{mode}} (COMFORT, SPORT, SPORT PLUS, SPORT INDIVIDUAL, ECO PRO, ...)
  * {{temp:<deg C>}} (that temperature in the display unit, °F rounded to 10, for gauge labels) {{setup:engine|chassis|steering|gearbox}} (what that part is set to in the drive mode now)
  * {{time}} {{ampm}} {{u:temp}} (°F / °C) {{gLat}} {{gLong}} (g, 2 decimals) {{gSide}} ("0.42 L", "0.42 R")
@@ -276,7 +280,9 @@ const visible = require('./visible');
 const sun = require('./sun');
 const textRaster = require('./hud_text');
 const { paintIcon } = require('./icons');
-const shaders = require('./shaders');
+const shaders = Object.assign({}, require('./shaders'), require('./shaders_art'));
+const zlib = require('zlib');
+const hudData = require('./hud_data');
 const calibration = require('./calibration');
 const Car = require('./kit/car');
 const Waze = require('./waze');
@@ -403,7 +409,11 @@ function lyricKey(t) { return mediaText(t).toLowerCase().replace(/[^a-z0-9]/g, '
 /** Seconds as m:ss. */
 function clockOf(sec) { const t = Math.max(0, Math.floor(sec)); return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2); }   // its speed scale: 0..200 mph by 20, 0..330 km/h by 30 (linear)
 const ROAD_DASH_M = 12;            // the Sport road: metres per dash and gap (shaders.js sdash u_road)
-const CUE_TYPES = { hzdash: true, lights: true, shiftbar: true, revbar: true, revarc: true, ribbon: true, mtach: true };
+const LOOK_DIR = '/tmp/hazway-cluster';
+const ART_BAND = 200 * 1024, ART_GAP_MS = 110;
+const ART_LAYOUTS = ['tourbillon', 'turbine', 'viper', 'touge', 'arcade'];
+const ART_SAFE = 'hazway';         // the layout shown in place of an art design whose picture the service refuses
+const CUE_TYPES = { hzdash: true, hzart: true, lights: true, shiftbar: true, revbar: true, revarc: true, ribbon: true, mtach: true };
 // the shift-light test (page.js Alerts): rpm climbs from TEST_FROM to just past the shift point, then holds
 const TEST_FROM = 1500, TEST_CLIMB_MS = 2500, TEST_HOLD_MS = 1200;
 // night colours (Cluster Themes "nightDim"): after sunset the theme's whites and greys go to this brightness
@@ -922,6 +932,7 @@ class HudApp {
     _wireClientEvents(c, ci) {
         const tag = ci ? ' [connection ' + (ci + 1) + ']' : '';
         c.on('ready', () => {
+            this._artAgain(c, true);
             this.log.info('cluster-render ready' + tag + ' (backend=' + c.backend + (c.hostLayers ? ', hosts from layers' : '') + ')');
             if (ci === 0 && this.waze && this.target === 'panel') this.waze.hosting(c.hostLayers === true);
             // Back after a drop: the client has just sent every layer again by itself. Building the layout again on top
@@ -929,6 +940,7 @@ class HudApp {
             if (ci === 0 && (!this.widgets.size || this.rebuildDue || this._layoutName() !== this.activeName)) this._rebuild(); else this._status();
         });
         c.on('disconnected', () => {
+            this._artAgain(c, false);
             this.log.warn('cluster-render disconnected' + tag + ', client will retry');
             this.layerStates.forEach((st, key) => { if (key.indexOf(ci + ':') === 0) { this.layerStates.delete(key); clearTimeout(this.stallTimers.get(key)); this.stallTimers.delete(key); } });
             if (ci === this.hostCi && this.waze) this.waze.hostState(null);
@@ -977,6 +989,7 @@ class HudApp {
             const w = this._widgetOf(ci, ref);
             this.log.warn('refused ' + op + ' on ' + ref + tag + (w ? ' (' + w + ')' : '') + ': ' + reason);
             // the speed and gear must always show: without glyph atlases ("digits") they are drawn as pixels, as before
+            if (this.arts) this.arts.forEach((l, k) => { if (k.indexOf(ci + ':') === 0 && l.some((a) => a.ref === ref)) this._artFail(op + ' refused: ' + reason); });
             if (!this.noDigits && this._isDigits(ci, ref)) {
                 this.noDigits = true;
                 this.log.warn('digits: drawn as pixels from now on');
@@ -1168,6 +1181,7 @@ class HudApp {
         this.atlases.clear();
         clearTimeout(this.modeT);
         if (this.digitFonts) this.digitFonts.clear();
+        if (this.arts) this.arts.clear();
         if (this.gEnvTex) this.gEnvTex.clear();
     }
 
@@ -1207,6 +1221,7 @@ class HudApp {
         let n = 0;
         this.atlases.forEach((a) => { n += a.bytes; });
         if (this.digitFonts) this.digitFonts.forEach((a) => { n += a.bytes; });
+        if (this.arts) this.arts.forEach((l) => l.forEach((a) => { n += a.bytes; }));
         return n;
     }
 
@@ -1260,6 +1275,68 @@ class HudApp {
         return out;
     }
 
+    /**
+     * An art design's pictures (hud/art/<name>.json, made by tools/art) on a connection: [{ name: the sampler, ref }]. Sent once and
+     * kept across rebuilds; the two designs used last stay (SPORT and back sends nothing again), older ones go.
+     */
+    _artTex(name, ci) {
+        if (!this.arts) this.arts = new Map();
+        const key = ci + ':' + name, had = this.arts.get(key);
+        if (had) { this.arts.delete(key); this.arts.set(key, had); return had; }
+        const c = this._clientAt(ci), list = hudData.json('art/' + name + '.json').textures;
+        if (!list) throw new Error('no pictures "' + name + '"');
+        Array.from(this.arts.keys()).slice(0, -1).forEach((k) => { this.arts.get(k).forEach((a) => a.c.drop(a.ref)); this.arts.delete(k); });
+        const out = [];
+        list.forEach((t) => {
+            const px = zlib.inflateSync(Buffer.from(t.z, 'base64'));
+            const ref = c.asset({ target: this.target, format: t.format, w: t.w, h: t.h, sampling: t.sampling || 'bilinear', wrap: 'clamp' });
+            if (!ref) { out.forEach((a) => c.drop(a.ref)); throw new Error('picture "' + name + '" refused (' + t.w + 'x' + t.h + ' ' + t.format + ')'); }
+            out.push({ name: t.name, ref, c, bytes: px.length * 2, px, row: t.w * (t.format === 'r8' ? 1 : 4), w: t.w, h: t.h });
+        });
+        this.arts.set(key, out);
+        this._artSend(out);
+        return out;
+    }
+
+    /**
+     * The pictures in bands of ART_BAND bytes, one each ART_GAP_MS, the small ones first: under the display's upload budget (at
+     * least 2000 KB/s), as a burst of megabytes is what makes it drop layers. The design is drawn in from the top in about a second.
+     */
+    _artSend(list) {
+        const jobs = [], run = list.run = (list.run || 0) + 1;
+        list.slice().sort((a, b) => a.px.length - b.px.length).forEach((a) => {
+            const rows = Math.max(1, Math.floor(ART_BAND / a.row));
+            for (let y = 0; y < a.h; y += rows) jobs.push({ a, y, h: Math.min(rows, a.h - y) });
+        });
+        const next = () => {
+            if (list.run !== run) return;            // sent anew since (a reconnect)
+            const j = jobs.shift();
+            if (!j) { list.forEach((a) => { a.px = null; }); return; }
+            // (false: dropped meanwhile, the driver picked another design)
+            if (!j.a.c.pixels(j.a.ref, [{ x: 0, y: j.y, w: j.a.w, h: j.h }], j.a.px.slice(j.y * j.a.row, (j.y + j.h) * j.a.row))) return;
+            setTimeout(() => this._guard('art pictures', next), ART_GAP_MS);
+        };
+        setTimeout(() => this._guard('art pictures', next), ART_GAP_MS);
+    }
+
+    /** The display service went away (ready false) or is back (true): the pictures once more, in bands again, not in one burst. */
+    _artAgain(c, ready) {
+        if (this.arts) this.arts.forEach((list) => {
+            if (!list.length || list[0].c !== c) return;
+            list.run = (list.run || 0) + 1;
+            list.forEach((a) => { const l = c.layers.get(a.ref); if (!l) return; if (!a.px) a.px = Buffer.from(l.image); if (!ready) { l.have = l.whole = false; l.dirty = []; l.dirtyBytes = 0; } });
+            if (ready && list.every((a) => a.px)) this._artSend(list);
+        });
+    }
+
+    /** A design's picture was refused: the plain Hazway instead of an empty cluster, until the app starts again. */
+    _artFail(why) {
+        if (this.noArt) return;
+        this.noArt = true;
+        this.log.warn('art design: ' + (why && why.message || why) + ': ' + ART_SAFE + ' is shown instead');
+        setTimeout(() => this._guard('art fallback', () => this._rebuild()), 0);
+    }
+
     /** A uniform, sent only when its value changed since the last time for this widget. */
     _uni(x, name, vals) {
         const u = x.uni || (x.uni = {}), k = vals.join(' ');
@@ -1297,7 +1374,8 @@ class HudApp {
         if (this.screen && this.screen.yielded) return 'off';
         if (this.claimBy) return 'off';
         if (this.vstate.hold()) return 'off';           // the switch-off guard (_vehKeep keeps what is up at 8)
-        return this._chosenName();
+        const n = this._chosenName();
+        return this.noArt && ART_LAYOUTS.indexOf(n) >= 0 ? ART_SAFE : n;
     }
     /** The layout the driver picked for now, before anything that makes us step aside. */
     _chosenName() {
@@ -1326,6 +1404,10 @@ class HudApp {
         }
         const want = this._chosenName();
         HudClaim.standing(CLAIM_ID, !!(want && want !== 'off'));
+        if (want && want !== 'off' && want !== this.lookSaid) {     // for Hazway Ambient's "Match My Cluster"
+            this.lookSaid = want;
+            try { if (!fs.existsSync(LOOK_DIR)) fs.mkdirSync(LOOK_DIR); fs.writeFileSync(LOOK_DIR + '/look.json', JSON.stringify({ name: want })); } catch (e) { this.log.info('look: ' + e.message); }
+        }
     }
 
     /**
@@ -1943,6 +2025,7 @@ class HudApp {
                 const kw = Math.max(0, d.torque) * rpm / 9549;
                 return String(Math.round(this._us('power') ? kw * 1.341 : kw));
             }
+            case 'u:power': return this._us('power') ? 'hp' : 'kW';
             case 'hvSoc': { const v = this._raw('hvSoc'); return isNum(v) ? String(Math.round(v)) : '--'; }
             case 'fuelPct': { const v = this._raw('fuel'); return isNum(v) ? String(Math.round(v * 100)) : '--'; }
             case 'ambientN': { const v = this._raw('ambient'); return isNum(v) ? String(Math.round(usT ? v * 9 / 5 + 32 : v)) : '--'; }
@@ -2318,7 +2401,7 @@ class HudApp {
             c = this._clientAt(this._connOf(w));
             const base = { target: this.target, klass: w.class || 'content', z: w.z || 0, x: w.x, y: w.y, w: w.w, h: w.h };
             if (IMAGE_TYPES[w.type]) ref = c.image(Object.assign({ iw: w.w, ih: w.h }, w.type === 'nav' ? this._navImage(w) : null, base));
-            else ref = c.effect(Object.assign({ fs: w.type === 'swatch' ? calibration.SWATCH : shaders[w.type] }, base));
+            else ref = c.effect(Object.assign({ fs: w.type === 'swatch' ? calibration.SWATCH : shaders[w.type === 'hzart' ? 'art_' + w.art : w.type] }, base));
             if (!ref) { this.log.warn('widget "' + w.id + '": layer refused'); return; }
             this.placed.push({ c, ref, x: w.x, y: w.y, w: w.w, h: w.h });
         }
@@ -2423,6 +2506,18 @@ class HudApp {
             c.uniform(ref, 'u_panelC', col(w.panelColor, [0.105, 0.11, 0.12]));
             c.uniform(ref, 'u_band', col(w.band, [0.86, 0.87, 0.9]));
             c.uniform(ref, 'u_mono', col(w.mono, [0.11, 0.35, 0.7]));
+        } else if (w.type === 'hzart') {
+            // an art design: its pictures (kept while they are in use, see _artTex), then the shared uniforms
+            const us = this.setting('units') === 'us';
+            let tex;
+            try { tex = this._artTex((w.pictures || w.art).replace('{units}', us ? 'us' : 'metric'), x.ci); } catch (e) { this._artFail(e); return; }
+            x.art = tex;
+            tex.forEach((a) => c.bind(ref, a.name, a.ref));
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_hole', this._hole(w));
+            c.uniform(ref, 'u_holeR', [this._holeRadius(w)]);
+            if (w.art === 'viper') c.uniform(ref, 'u_tapeLen', [(us ? HZ_SPEED.us : HZ_SPEED.metric) * 6]);
+            this._update(x, Date.now(), true);
         } else if (w.type === 'hzdash') {
             // Hazway: everything in layer px (the widget sits at 0, 0 on the panel, so target px = layer px)
             const P = (a, i) => a[i] - (i % 2 ? w.y : w.x);
@@ -3087,6 +3182,36 @@ class HudApp {
             x.c.uniform(x.ref, 'u_bar', bu, { type: 'vec4' });
             x.c.uniform(x.ref, 'u_vinyl', x.vinyl.concat([on]));
             x.c.uniform(x.ref, 'u_prog', x.prog.concat([pv]));
+        } else if (w.type === 'hzart') {
+            const us = this.setting('units') === 'us', d = this.car.data(), now = Date.now();
+            const q = (v, n) => Math.round(Math.min(1, Math.max(0, v)) * (n || 500)) / (n || 500), num = (v, d0) => (isNum(v) ? v : d0);
+            const sp = num(this._raw('speed'), 0), dt = x.artT ? Math.min(0.2, (now - x.artT) / 1000) : 0;
+            x.artT = now;
+            if (!x.born) { x.born = now; x.introMoving = sp > 5; }
+            const P = Math.min(1, (now - x.born) / (w.intro || 1600)), anim = P < 1;
+            // standing still at the start the hands sweep up and back; moving they show the car's values at once
+            const sweep = !anim || x.introMoving || P < 0.25 ? 0 : P < 0.6 ? (P - 0.25) / 0.35 : 1 - (P - 0.6) / 0.4;
+            const ease = sweep * sweep * (3 - 2 * sweep);
+            const rpm = num(this._raw('rpm'), 0) / HZ_RPM, spd = (us ? sp * 0.621371 : sp) / HZ_SPEED[us ? 'us' : 'metric'];
+            // spin: at most 0.4 of a turbine blade a tick, or it would seem to stand or run backwards
+            if (rpm > 0.01) x.spin = ((x.spin || 0) + (0.05 + 0.35 * Math.min(1, rpm)) / 24 * (dt / 0.05)) % 1;
+            x.road = ((x.road || 0) + (Math.max(0, sp) / 3.6 / (w.phaseM || 12) + (w.idle || 0)) * dt) % 1;
+            let lit = 0, flash = 0;
+            const rr = this._raw('rpm'), spt = this._shift();
+            if (this._countIn()) {
+                lit = this.cue.fraction(rr);
+                if (this.cue.now.shift) { flash = this.cue.blink(now) ? 1 : 0; lit = flash; }
+            } else {
+                const from = Math.min(3000, spt.rpm - 500);
+                lit = isNum(rr) ? Math.min(1, Math.max(0, (rr - from) / (spt.rpm - from))) : 0;
+                flash = spt.now && Math.floor(now / 100) % 2 === 0 ? 1 : 0;
+            }
+            const [redFrom, orange] = this._redMarks(HZ_RPM), g = (v) => Math.round(Math.max(-1.5, Math.min(1.5, num(v, 0))) * 50) / 50;
+            const oil = this._raw('oil'), fuel = this._raw('fuel');
+            this._uni(x, 'u_a', [q(Math.max(rpm, ease)), q(Math.max(spd, ease)), q(num(fuel, 0), 200), q((num(oil, 50) - 50) / 100, 200)]);
+            this._uni(x, 'u_b', [redFrom, orange, q(Math.max(lit, ease), 30), flash]);
+            this._uni(x, 'u_c', [q(x.spin || 0, 4096), q(x.road, 1024), q(num(this._raw('boost'), 0) / 1.5, 50), q(num(d.torque, 0) / 500, 50)]);
+            this._uni(x, 'u_d', [g(this._raw('gLat')), g(this._raw('gLong')), Math.round(P * 50) / 50, x.introMoving ? 1 : 0]);
         } else if (w.type === 'hzdash') {
             const us = this.setting('units') === 'us';
             const sp = this._raw('speed'), rpm = this._raw('rpm'), fuel = this._raw('fuel'), oil = this._raw('oil');
