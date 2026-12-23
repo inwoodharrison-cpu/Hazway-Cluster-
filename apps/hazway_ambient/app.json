@@ -2,7 +2,7 @@
   "id": "hazway_ambient",
   "title": "Hazway Ambient",
   "description": "Hazway Ambient: the cabin's ambient light in 120 colours or any you mix, 50 animated looks, 10 that follow the car (revs, speed, corners, engine warm-up, weather, music, your Hazway Cluster theme), a maker for your own animations, and a look of its own for each driving mode and the night, in the Hazway style.",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "vendor": "custom",
   "loggingId": "HZA1",
   "iconGlyph": "HZA",
@@ -160,7 +160,7 @@
       "key": "nightDim",
       "label": "Dimmer at night",
       "type": "bool",
-      "default": true
+      "default": false
     },
     {
       "key": "nightLevel",

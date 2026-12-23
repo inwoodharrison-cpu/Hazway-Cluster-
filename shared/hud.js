@@ -418,9 +418,8 @@ const LOOK_KEYS = Object.keys(ART_COLOUR).map((k) => ART_COLOUR[k]).concat(['hud
 const isArt = (n) => ART_LAYOUTS.indexOf(n) >= 0;
 // Hazway M: the outline's colours (setting "mColour"), and how long each glide takes (ms)
 const M_COLOURS = { white: [242, 245, 250], blue: [34, 116, 255], red: [255, 36, 30], yellow: [255, 204, 0], green: [14, 200, 106], orange: [255, 108, 12], purple: [146, 80, 255], ice: [90, 212, 255] };
-const M_VIVID = { white: [236, 242, 250], blue: [20, 110, 255], red: [255, 30, 36], yellow: [255, 214, 0], green: [24, 255, 72], orange: [255, 112, 0], purple: [168, 60, 255], ice: [50, 220, 255] };   // Neon's
+const M_VIVID = { white: [240, 248, 255], blue: [0, 162, 255], red: [255, 28, 52], yellow: [255, 238, 0], green: [40, 255, 60], orange: [255, 134, 0], purple: [196, 72, 255], ice: [40, 244, 255] };   // neon, on every drawn design
 const M_INTRO_MS = 3500, M_FX_MS = 1000, M_COL_MS = 450, M_DIM_MS = 1200;
-const M_NIGHT = 0.42;              // Hazway M's brightness after dark
 const ART_SAFE = 'hazway';         // the layout shown in place of an art design whose picture the service refuses
 const CUE_TYPES = { hzdash: true, hzm: true, lights: true, shiftbar: true, revbar: true, revarc: true, ribbon: true, mtach: true };
 // the shift-light test (page.js Alerts): rpm climbs from TEST_FROM to just past the shift point, then holds
@@ -1388,11 +1387,10 @@ class HudApp {
 
     /** What Hazway M should look like now: colour, Sport Plus or not, brightness, the setup bars' levels. */
     _mWant() {
-        const m = this.driveMode, plus = m === 'sport' && this.driveVariant === 'plus', isM = this.activeName === 'hazway_m', modes = isM && this.setting('mModes') !== false, own = (this.activeName === 'hazway_neon' ? M_VIVID : M_COLOURS)[this.setting(ART_COLOUR[this.activeName] || 'mColour')] || M_COLOURS.blue;
+        const m = this.driveMode, plus = m === 'sport' && this.driveVariant === 'plus', isM = this.activeName === 'hazway_m', modes = isM && this.setting('mModes') !== false, own = M_VIVID[this.setting(ART_COLOUR[this.activeName] || 'mColour')] || M_COLOURS.blue;
         const col = plus && modes ? M_COLOURS.red : isM && m && m !== 'sport' && this.setting('mComfort') === true ? M_COLOURS.white : own;
         const s = this._setup() || {}, lv = (k) => SETUP_LEVEL[s[k]] || 0;
-        const night = this.setting('mNight') !== false && sun.isNight(Date.now(), ...this._sunPlace());
-        return { col, plus: plus && modes ? 1 : 0, dim: night ? M_NIGHT : 1, set: [lv('engine'), lv('gearbox'), lv('steering'), lv('chassis')] };
+        return { col, plus: plus && modes ? 1 : 0, dim: 1, set: [lv('engine'), lv('gearbox'), lv('steering'), lv('chassis')] };
     }
 
     /** What shows, for Hazway Ambient's "Match My Cluster": the layout and, for Hazway M, its colour now. Written on a change. */
@@ -1729,12 +1727,8 @@ class HudApp {
         if (rects.length) this._blit(x, rects, Buffer.concat(rects.map((r) => Garland.paint(x.w, x.tw.lvl, r))));
     }
 
-    /** Night colours now: Cluster Themes' "nightDim" on Auto, a theme of the layout's own, and the sun down. */
-    _nightDim() {
-        if (isArt(this.activeName)) return false;       // dims by itself (_mWant)
-        if (!this.ctx.settings.item('nightDim') || this.setting('nightDim') !== 'auto' || !this.layoutTheme) return false;
-        return sun.isNight(Date.now(), ...this._sunPlace());
-    }
+    /** No night dimming: the driver wants full brightness day and night. */
+    _nightDim() { return false; }
 
     /** Start the shift-light test: the rpm the lights, bars and readouts see climbs to the shift point and holds there
      *  (about 4 s). Only while the car stands (or on demo data). Returns false when it can't run now. */

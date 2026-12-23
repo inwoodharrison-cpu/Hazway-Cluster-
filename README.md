@@ -33,12 +33,12 @@ Two rev brackets after BMW's M view, with the Hazway H in the middle. Pick it on
 - **Eight outline colours:** blue, red, yellow, green, orange, purple, ice and white. Tap the design on the Themes page, then tap a colour beside it. Your colour stays in every mode and turns red in Sport Plus (Settings can turn that off, or make Comfort white).
 - **Sport Plus** widens the brackets and clears the sides away. At the shift point the outline and the gear light up red.
 - **Phone map** (with Maps on cluster): the brackets run out to the sides and the map fills the screen behind them.
-- **After dark** it dims. **Cabin lights:** with Hazway Ambient on, they change to the colour you pick on the dash, by themselves. Picking a look in Hazway Ambient takes over until your next pick on the dash (its setting *Match the dash* turns this off).
+- **Cabin lights:** with Hazway Ambient on, they change to the colour you pick on the dash, by themselves. Picking a look in Hazway Ambient takes over until your next pick on the dash (its setting *Match the dash* turns this off).
 - Tyre pressures and temperatures, oil, fuel, now playing, clock, range, outside temperature.
 
 ### Neon, GT, Classic and Curve
 
-Drawn live by the display like Hazway M, each in the same eight colours (buttons beside the design), with a start-up sweep, shift lights, the phone map, dimming after dark and cabin lights that match. A tap on one picks it for every drive mode.
+Drawn live by the display like Hazway M, each in the same eight colours (buttons beside the design), with a start-up sweep, shift lights, the phone map, full brightness day and night and cabin lights that match. A tap on one picks it for every drive mode.
 
 <p align="center"><img src="docs/images/hazway-neon.png" width="900" alt="Hazway Neon"></p>
 
@@ -134,7 +134,7 @@ The cabin's ambient light, the Hazway way: **120 named colours** in 12 families,
 - **Driving modes:** Sport starts out red (Lava); any mode can have its own look, BMW's own light, or the usual one.
 - **My looks:** ten places for your own.
 - **On the move** the lively animations (Party, Heartbeat, Storm, Hot and Cold, Festive) hold back to a slow drift of the same colours.
-- It starts with the car, dims at night, and gives the lights back to BMW when you lock the car, so the car can sleep. **Back to BMW's own light** does the same at any time.
+- It starts with the car, gives the lights back to BMW when you lock the car, so the car can sleep. **Back to BMW's own light** does the same at any time.
 
 **One ambient light app at a time:** remove Ambient config (or any other) before turning this one on, or the two overwrite each other's colours. The car takes about five light commands a second, so the animations are slow colour movements between the two sides of the cabin rather than fast effects. Built on the light control of [Ambient config](https://github.com/cauliflowermossgrape/idrive7-apps) (MIT), without its headlight functions. Tested on a simulated light controller, not yet on a car: try it parked first.
 

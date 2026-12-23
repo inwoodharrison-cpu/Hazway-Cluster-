@@ -12,6 +12,13 @@
  *   u_hole the map window (x, y, w, h; w 0: none)
  * Straight alpha out: 1 everywhere but over the map. v_uv (0,0) is the top-left.
  */
+// Neon bright: dim and middle tones lifted (near black stays black), colours made stronger; whites stay as they are.
+const BRIGHT = `vec3 bright(vec3 c) {
+    c = min(c, vec3(1.0)); float m = max(c.r, max(c.g, c.b)); if (m < 0.02) return c;
+    c = clamp(mix(vec3(m), c, 1.18), 0.0, 1.0);
+    return c * mix(1.0, (1.0 - pow(1.0 - m, 2.7)) / m, smoothstep(0.02, 0.16, m));
+}
+`;
 const HZM = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -30,6 +37,7 @@ uniform vec2 u_t;
 uniform vec4 u_set;
 uniform vec4 u_hole;
 float sat(float x) { return clamp(x, 0.0, 1.0); }
+${BRIGHT}
 float line(float d, float h) { return clamp(h - abs(d) + 0.5, 0.0, 1.0); }
 float seg(vec2 p, vec2 a, vec2 b, out float h) { vec2 v = b - a; h = sat(dot(p - a, v) / dot(v, v)); return length(p - a - v * h); }
 void main() {
@@ -162,7 +170,7 @@ void main() {
         float k = max(top * step(160.0, mx), le) * c2; B = mix(B, mix(vec3(0.29, 0.32, 0.38), O, step(160.0, mx)), max(k, top * c2)); a = max(a, max(k, top * c2));
     }
     // night: the picture darker, and as much black over the map
-    float br = u_a.w; B = min(B, vec3(1.0)) * br; a = 1.0 - (1.0 - a) * mix(0.35, 1.0, br);
+    float br = u_a.w; B = bright(B) * br; a = 1.0 - (1.0 - a) * mix(0.35, 1.0, br);
     a = max(a, max(B.r, max(B.g, B.b)));
     gl_FragColor = vec4(B / max(a, 0.001), a);
 }
@@ -188,6 +196,7 @@ uniform vec4 u_hole;
 uniform sampler2D u_num;
 const vec3 RED = vec3(1.0, 0.13, 0.10), AMB = vec3(1.0, 0.66, 0.10), WH = vec3(0.97, 0.98, 1.0), GREY = vec3(0.67, 0.71, 0.78);
 float sat(float x) { return clamp(x, 0.0, 1.0); }
+${BRIGHT}
 float line(float d, float h) { return clamp(h - abs(d) + 0.5, 0.0, 1.0); }
 float sq(float x) { return x * x; }
 // a numeral of the scales: n 0..8, row 0 mph, 1 km/h, 2 thousands of revs; q from its middle, k its size
@@ -220,7 +229,7 @@ void lights(float x, float y, float lt, float fl, float al, inout vec3 B, inout 
 }
 void show(vec3 B, float a) {
     if (v_uv.y * u_size.y > 660.0 && v_uv.x > 0.71875 && v_uv.x < 0.760417) { gl_FragColor = vec4(0.0); return; }   // BMW's gear letter
-    float br = u_a.w; B = min(B, vec3(1.0)) * br; a = 1.0 - (1.0 - a) * mix(0.35, 1.0, br);
+    float br = u_a.w; B = bright(B) * br; a = 1.0 - (1.0 - a) * mix(0.35, 1.0, br);
     a = max(a, max(B.r, max(B.g, B.b)));
     gl_FragColor = vec4(B / max(a, 0.001), a);
 }
