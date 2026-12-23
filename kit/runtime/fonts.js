@@ -44,4 +44,12 @@ function measure(f, s) {
     return w;
 }
 
-module.exports = { get, measure };
+/** An app's own family, in the same format (Hazway Music's musicfonts.js). */
+function add(name, j) {
+    families[name] = j.sizes.map((s) => ({
+        size: s.size, ascent: s.ascent, descent: s.descent, atlasW: s.atlasW, atlasH: s.atlasH,
+        glyphs: s.glyphs, _alpha: s.alpha, alpha: null, family: name, cacheKey: j.cacheKey || '',
+    }));
+}
+
+module.exports = { get, measure, add };

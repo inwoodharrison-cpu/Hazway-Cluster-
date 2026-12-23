@@ -2,7 +2,7 @@
   "id": "hazway_cluster",
   "title": "Hazway Cluster",
   "description": "Hazway: seven original instrument clusters with the Hazway logo, for iDrive 7 (MGU). Hazway and Hazway Track in black, white and Portimao Blue, and five drawn live by the display, each in eight colours: Hazway M (two rev brackets after the M view, changing with the drive mode), Neon (one tube of light round each side), GT (a big rev ring), Classic (round dials in polished rings) and Curve (two blades of light and a road at night). A phone map, shift lights, now playing, dimming after dark, a start-up sweep, and cabin lights that follow the colour (Hazway Ambient).",
-  "version": "3.1.1",
+  "version": "3.1.2",
   "vendor": "custom",
   "loggingId": "HZC1",
   "autostart": true,
