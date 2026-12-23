@@ -56,6 +56,18 @@ Drawn live by the display like Hazway M, each in the same eight colours (Setting
 
 **Curve** - two long blades of light at the edges and a road at night that moves with your speed.
 
+#### All eight colours
+
+<p align="center"><img src="docs/images/hazway-m-colours.jpg" width="900" alt="Hazway M in eight colours"></p>
+
+<p align="center"><img src="docs/images/hazway-neon-colours.jpg" width="900" alt="Hazway Neon in eight colours"></p>
+
+<p align="center"><img src="docs/images/hazway-gt-colours.jpg" width="900" alt="Hazway GT in eight colours"></p>
+
+<p align="center"><img src="docs/images/hazway-classic-colours.jpg" width="900" alt="Hazway Classic in eight colours"></p>
+
+<p align="center"><img src="docs/images/hazway-curve-colours.jpg" width="900" alt="Hazway Curve in eight colours"></p>
+
 Ideas for the layouts came from other people's MIT-licensed cluster themes: supercrossed/artura-cluster (GT), markoni1408/mgu-e39-m5-cluster (Classic) and alexarghir98/AAR (Curve). They are drawn anew; none of their code or pictures is used. The brackets' shape follows the measurements published by [markwwd/BMW-Apps](https://github.com/markwwd/BMW-Apps) (MIT). No BMW artwork or font is used.
 
 ### Shift light
