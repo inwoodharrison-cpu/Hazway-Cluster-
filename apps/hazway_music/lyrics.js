@@ -132,6 +132,26 @@ class Lyrics {
         this.waitUntil = 0;
         this.listeners = [];
         this.retryTimer = null;
+        this.missedFile = path.join(o.dataDir || '.', 'lyrics-wanted.json');
+        this.missed = [];
+        try { const m = JSON.parse(fs.readFileSync(this.missedFile, 'utf8')); if (Array.isArray(m)) this.missed = m.filter((x) => x && x.title); } catch (e) { /* none yet */ }
+    }
+
+    /** A song that played while the car had no internet: remembered, its lyrics fetched when it next has some. */
+    _miss(w) {
+        if (this.missed.some((x) => x.key === w.key)) return;
+        this.missed.push({ key: w.key, title: w.title, artist: w.artist, album: w.album, seconds: w.dur });
+        this.missed = this.missed.slice(-1000);
+        this._saveMissed();
+    }
+    _saveMissed() { try { fs.writeFileSync(this.missedFile + '.tmp', JSON.stringify(this.missed)); fs.renameSync(this.missedFile + '.tmp', this.missedFile); } catch (e) { this.log.info('lyrics wanted: ' + e.message); } }
+    /** Online: the lyrics of the songs heard without internet, before anything else fetched ahead. */
+    catchUp() {
+        if (!this.missed.length) return;
+        const list = this.missed; this.missed = []; this.heard = this.heard || {};
+        list.forEach((x) => { this.heard[x.key] = x; });
+        this.log.info('lyrics: online, fetching ' + list.length + ' songs heard without internet');
+        this.prefetch(list, true);
     }
     onChange(fn) { this.listeners.push(fn); }
 
@@ -139,10 +159,10 @@ class Lyrics {
      * Songs to fetch ahead (a playlist's): looked up one by one, slowly, only while nothing is wanted now, into the
      * cache, so they show without internet later. [{ title, artist, album, seconds }]
      */
-    prefetch(songs) {
+    prefetch(songs, first) {
         this.ahead = this.ahead || [];
-        if (this.ahead.length > 400) return;          // enough queued (the car's data plan)
-        const seen = new Set(this.ahead.map((x) => x.key));
+        if (!first && this.ahead.length > 1500) return;          // enough queued (the car's data plan)
+        const seen = new Set(this.ahead.map((x) => x.key)), more = [];
         (songs || []).forEach((x) => {
             if (!x || !x.title) return;
             const key = keyOf(x.title, x.artist);
@@ -150,8 +170,11 @@ class Lyrics {
             const c = this._read(key);
             if (c && (c.v || 1) >= CACHE_VERSION && (c.status !== 'notfound' || Date.now() - c.at < NOT_FOUND_RETRY_MS)) return;
             seen.add(key);
-            this.ahead.push({ key, title: x.title, artist: x.artist, album: x.album, dur: x.seconds > 0 ? Math.round(x.seconds) : 0 });
+            more.push({ key, title: x.title, artist: x.artist, album: x.album, dur: x.seconds > 0 ? Math.round(x.seconds) : 0 });
         });
+        this.ahead = first ? more.concat(this.ahead) : this.ahead.concat(more);
+        if (first) Object.keys(this.heard).forEach((k) => { if (!this.ahead.some((x) => x.key === k)) delete this.heard[k]; });
+        if (first) this._keepHeard();
         if (this.ahead.length && !this.aheadTimer) this.aheadTimer = setTimeout(() => this._ahead(), 3000);
     }
     async _ahead() {
@@ -164,11 +187,19 @@ class Lyrics {
         try {
             const rec = await this._lrclib(w, true);
             if (rec) { rec.v = CACHE_VERSION; if (!this._read(w.key)) this._write(w.key, rec); }
+            if (this.heard && this.heard[w.key]) { delete this.heard[w.key]; this._keepHeard(); }
         } catch (e) {
             if (e.retryAfter) this.waitUntil = Date.now() + e.retryAfter * 1000;
             if (e.offline || e.retryAfter) this.ahead.unshift(w);       // tried again later
         }
         later(4000);                                                     // gently: about 15 songs a minute
+    }
+    /** What is still to fetch stays on file, should the car go to sleep before it is. */
+    _keepHeard() {
+        const keep = this.missed;
+        this.missed = keep.concat(Object.keys(this.heard).map((k) => this.heard[k]).filter((x) => !keep.some((y) => y.key === x.key)));
+        this._saveMissed();
+        this.missed = keep;
     }
     aheadLeft() { return this.ahead ? this.ahead.length : 0; }
 
@@ -183,9 +214,10 @@ class Lyrics {
         const had = this.want_ && this.want_.key === key && ['synced', 'plain', 'instrumental'].indexOf(this.state.status) >= 0;
         this.want_ = { key, title, artist, album, dur };
         if (had) return;      // only the length came in: what we have stays
-        const cached = this._read(key);
+        const cached = this._read(key) || this._near(title, artist);
         const stale = cached && cached.status !== 'instrumental' && (cached.v || 1) < CACHE_VERSION;
-        if (cached && !stale && (cached.status !== 'notfound' || Date.now() - cached.at < NOT_FOUND_RETRY_MS)) {
+        const online = !!net.readLease(this.dataDir);
+        if (cached && (!stale || !online) && (cached.status !== 'notfound' || Date.now() - cached.at < NOT_FOUND_RETRY_MS)) {
             this._set(this._state(key, cached));
             return;
         }
@@ -213,6 +245,7 @@ class Lyrics {
             });
         } catch (e) {
             if (e.retryAfter) this.waitUntil = Date.now() + e.retryAfter * 1000 + Math.random() * 1000;
+            if (e.offline) this._miss(w);
             if (this.want_ === w) {
                 this._set({ status: e.offline ? 'offline' : 'error', lines: [], plain: [], key: w.key, why: String(e.message || e) });
                 this.log.info('lyrics: ' + (e.offline ? 'offline' : 'error ' + (e.message || e)));
@@ -331,6 +364,22 @@ class Lyrics {
 
     _file(key) { return path.join(this.dir, key.replace(/\|/g, '__') + '.json'); }
     _read(key) { try { return JSON.parse(fs.readFileSync(this._file(key), 'utf8')); } catch (e) { return null; } }
+    /**
+     * The song under another service's names: Spotify says "A, B" and "Song (feat. B)" where the car says "A" and "Song".
+     * The files are named by artist and title, so the names alone tell.
+     */
+    _near(title, artist) {
+        const n = (v) => keyOf(v, '').slice(1), a = n(firstArtist(artist)), t = n(baseTitle(title));
+        if (a.length < 2 || !t) return null;
+        let hit = null;
+        try {
+            hit = fs.readdirSync(this.dir).find((f) => {
+                const p = f.replace(/\.json$/, '').split('__');
+                return p.length === 2 && p[0].indexOf(a) === 0 && (p[1] === t || (p[1].indexOf(t) === 0 && /^(feat|ft|with|remaster|\d{4}remaster|explicit|albumversion|singleversion)/.test(p[1].slice(t.length))));
+            });
+        } catch (e) { /* none */ }
+        return hit ? this._read(hit.replace(/\.json$/, '').replace('__', '|')) : null;
+    }
     _write(key, rec) {
         try {
             fs.writeFileSync(this._file(key), JSON.stringify(rec));

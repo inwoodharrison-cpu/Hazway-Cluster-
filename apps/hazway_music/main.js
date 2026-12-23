@@ -55,10 +55,10 @@ class App {
     /** What to show: Spotify's track while it has one (exact position, art), else what the car shows as playing. */
     current() {
         const s = this.spotify.linked() ? this.spotify.now() : null;
-        if (s && (s.playing || !this.media.on() || sameSong(s, this.media))) return Object.assign({ source: 'spotify' }, s);
+        if (s && (s.playing || !this.media.on() || sameSong(s, this.media))) return Object.assign({ source: 'spotify' }, s, sameSong(s, this.media) ? { cover: this.media.cover, since: this.media.since } : {});
         if (!this.media.on()) return s ? Object.assign({ source: 'spotify' }, s) : null;
         const pos = this.media.position();
-        return { source: 'car', title: this.media.title, artist: this.media.artist, album: this.media.album, duration: this.media.total, position: pos || 0, playing: this.media.playing(), art: null, noTitle: this.media.noTitle };
+        return { source: 'car', title: this.media.title, artist: this.media.artist, album: this.media.album, duration: this.media.total, position: pos || 0, playing: this.media.playing(), art: null, noTitle: this.media.noTitle, cover: this.media.cover, since: this.media.since };
     }
 
     _want() {
@@ -80,6 +80,7 @@ class App {
             this._want();
             this._share();
             this._ahead();
+            if (this.online()) this.lyrics.catchUp();
             this.page.kick();
         } catch (e) { this.log.warn('poll: ' + (e.message || e)); }
         setTimeout(() => this._poll(), wait);
@@ -99,7 +100,7 @@ class App {
             // the owner's own playlists first (Spotify only lets this app read those); one refusing doesn't stop the rest
             const mine = this.spotify.t.name || '';
             const lists = this.spotify.playlists.slice().sort((x, y) => (y.owner === mine) - (x.owner === mine)).slice(0, 12);
-            for (let i = 0; i < lists.length && this.lyrics.aheadLeft() < 400; i++) {
+            for (let i = 0; i < lists.length && this.lyrics.aheadLeft() < 1500; i++) {
                 try { this.lyrics.prefetch(await this.spotify.playlistSongs(lists[i].uri, 100)); }
                 catch (e) { if (e.offline) throw e; this.log.info('lyrics ahead: ' + lists[i].name + ': ' + (e.message || e)); }
             }

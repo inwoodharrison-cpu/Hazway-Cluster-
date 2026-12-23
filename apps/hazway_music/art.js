@@ -1,12 +1,13 @@
 'use strict';
 /**
- * art.js - album art: Spotify's JPEG (the ~300 px one) when Spotify is linked, else the cover looked up by title and
+ * art.js - album art: the picture the phone gave the car (carart.js, no internet), Spotify's JPEG (the ~300 px one) when Spotify is linked, else the cover looked up by title and
  * artist on Deezer (free, no account), so whatever plays through CarPlay shows its real cover. Decoded in plain JS
  * (jpeg.js: jpeg-js, BSD) and handed to the kit as a pixel image (record.js setImage), as Cluster Themes does with its
  * theme pictures. Two kept at a time; a song's cover address is remembered so it is looked up once.
  */
 const net = require('./net');
 const decode = require('./jpeg');
+const carart = require('./carart');
 const rec = require('./kit/record');
 
 const BASE = 0x485a0000;            // our image ids ('HZ' + n), clear of the kit's own and Cluster Themes' 'HP'
@@ -19,13 +20,55 @@ class Art {
     /** The cover for what plays: Spotify's when it gave one, else Deezer's for the title and artist. { id, w, h } or null. */
     forSong(np) {
         if (!np) return null;
-        if (np.art) return this.get(np.art);
+        const own = this._own(np);
+        if (own) return own;
+        if (np.art && net.readLease(this.o.dataDir)) return this.get(np.art);
         const key = String(np.artist || '') + '|' + String(np.title || '');
         if (!np.title) return null;
         const f = this.found[key];
         if (f && f.url) return this.get(f.url);
-        if (!f && this.finding !== key) this._find(key, np);
+        if (!f && this.finding !== key && net.readLease(this.o.dataDir)) this._find(key, np);
         return null;
+    }
+    /** The car's own picture for this song, or null (looked for a few times: it is written a moment after the song). */
+    _own(np) {
+        if (np.source === 'spotify' && !np.since) return null;             // plays somewhere else, not in this car
+        const key = String(np.artist || '') + '|' + String(np.title || ''), now = Date.now();
+        let o = this.own;
+        if (!o || o.key !== key) {
+            // the same album: its picture may not be written again
+            const keep = o && o.img && np.album && o.album === np.album && o.artist === np.artist ? o : null;
+            o = this.own = { key, album: np.album || '', artist: np.artist || '', from: np.since || now, img: keep ? keep.img : null, file: keep ? keep.file : null, at: keep ? keep.at : 0, next: 0, tries: 0, first: !this.owned,
+                not: keep || !o ? null : o.file ? o.file + o.at : o.not };        // the song before's picture is not this one's
+            this.owned = true;
+        }
+        const named = carart.safePath(np.cover), told = named && o.named !== np.cover;
+        if (!told && (now < o.next || o.tries > 14)) return o.img;
+        o.tries++; o.next = now + (o.tries < 8 ? 600 : 3000);
+        if (told) { o.named = np.cover; o.tries = 1; }
+        let c = null;
+        if (named) { try { c = { file: named, at: require('fs').statSync(named).mtime.getTime() }; } catch (e) { /* not there yet */ } }
+        // a picture that came with this song (on the first song after starting: one from the last few minutes)
+        if (!c && !(named && o.tries < 6)) c = carart.newest(o.from - (o.first ? 10 * 60000 : 4000), this.o.coverDirs);
+        if (c && c.file + c.at === o.not) c = null;
+        if (c && (c.file !== o.file || c.at !== o.at)) {
+            try {
+                const j = carart.read(c.file), id = this._put('car:' + c.file + ':' + c.at, j);
+                o.img = id; o.file = c.file; o.at = c.at;
+                if (!this.toldOwn && this.o.log) { this.toldOwn = true; this.o.log.info('art: from the car, ' + c.file + ' ' + j.width + 'x' + j.height); }
+            } catch (e) { if (o.tries === 8 && this.o.log) this.o.log.info('art: ' + c.file + ': ' + (e.message || e)); }
+        }
+        if (!o.img && o.tries <= 14) { clearTimeout(this.ownTimer); this.ownTimer = setTimeout(() => this.listeners.forEach((fn) => fn()), o.next - now + 20); }
+        return o.img;
+    }
+    /** A decoded picture made ours: { id, w, h, tint }. */
+    _put(url, j) {
+        const px = scale(j.data, j.width, j.height, SIZE), id = BASE + (this.next++ % 4);
+        rec.setImage(id, SIZE, SIZE, Buffer.from(px.buffer));
+        const img = { id, w: SIZE, h: SIZE, tint: tintOf(px) };
+        this.cache.unshift({ url, img });
+        this.cache = this.cache.slice(0, 2);
+        return img;
     }
     async _find(key, np) {
         this.finding = key;
@@ -65,11 +108,7 @@ class Art {
             const r = await net.request(url, { dataDir: this.o.dataDir, userAgent: this.o.userAgent, maxBytes: 600000, timeoutMs: 10000, httpFallback: true });
             if (r.status !== 200) throw new Error('HTTP ' + r.status);
             const j = decode(r.buf, { useTArray: true, formatAsRGBA: true, maxResolutionInMP: 2, maxMemoryUsageInMB: 64 });
-            const px = scale(j.data, j.width, j.height, SIZE);
-            const id = BASE + (this.next++ % 4);
-            rec.setImage(id, SIZE, SIZE, Buffer.from(px.buffer));
-            this.cache.unshift({ url, img: { id, w: SIZE, h: SIZE, tint: tintOf(px) } });
-            this.cache = this.cache.slice(0, 2);
+            this._put(url, j);
             this.listeners.forEach((fn) => fn());
         } catch (e) {
             this.failed = this.failed || {};

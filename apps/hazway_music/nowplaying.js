@@ -24,6 +24,7 @@ class NowPlaying {
         this.title = ''; this.artist = ''; this.album = '';
         this.elapsed = 0; this.total = 0; this.at = 0; this.moved = 0;
         this.logged = {}; this.song = new Song(); this.noTitle = false; this.id = '';
+        this.cover = ''; this.coverId = null; this.since = 0;        // the cover file the car names, and since when this song is on
         this.listeners = [];
     }
     onChange(fn) { this.listeners.push(fn); }
@@ -48,6 +49,10 @@ class NowPlaying {
     /** The song's name again, after any source said something. */
     name() {
         const s = this.song.now(), id = this.song.id();
+        const cover = s.cover || '', newCover = cover !== this.cover;
+        this.cover = cover;
+        if (id !== this.coverId) { this.coverId = id; this.since = Date.now(); }
+        if (newCover && s.title === this.title && s.artist === this.artist) { this._changed(); return; }
         if (s.title === this.title && s.artist === this.artist) return;
         // a new song starts its clock again; a better name for the same one does not
         if (id !== this.id) { this.elapsed = 0; this.total = 0; this.moved = 0; this.at = Date.now(); this.id = id; }

@@ -24,6 +24,8 @@ const SCOPES = 'user-read-playback-state user-modify-playback-state user-read-cu
 const b64url = (b) => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const form = (o) => Object.keys(o).map((k) => k + '=' + encodeURIComponent(o[k])).join('&');
 
+const STALE_MS = 25000;             // asked every 2.5 s (10 s while paused)
+
 class Spotify {
     constructor(o) {
         this.o = o; this.log = o.log;
@@ -77,7 +79,7 @@ class Spotify {
             }
             if (this.why) { this.why = ''; this._changed(); }
         } catch (e) {
-            this.why = e.offline ? 'The car is not online: lyrics and Spotify need the MGU Store internet uplink' : 'Waiting... (' + (e.message || e) + ')';
+            this.why = e.offline ? 'The car is not online. Spotify can be linked once it is; everything else works without it' : 'Waiting... (' + (e.message || e) + ')';
             this._changed();
         }
         if (this.pair === p) this.pairTimer = setTimeout(() => this._pollPair(), 3000);
@@ -163,7 +165,8 @@ class Spotify {
     /** The track playing on Spotify, or null: { title, artist, album, duration, position, playing, art, uri, device } */
     now() {
         const p = this.player;
-        if (!p || !p.item) return null;
+        // no answer for a while (the connection went): not the song playing now, whatever it said last
+        if (!p || !p.item || Date.now() - p.at > STALE_MS) return null;
         const it = p.item, imgs = (it.album && it.album.images) || (it.images) || [];
         const art = imgs.slice().sort((a, b) => Math.abs((a.width || 300) - 300) - Math.abs((b.width || 300) - 300))[0];
         const pos = (p.progress_ms || 0) / 1000 + (p.is_playing ? (Date.now() - p.at) / 1000 : 0);

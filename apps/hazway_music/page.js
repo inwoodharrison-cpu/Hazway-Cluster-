@@ -105,8 +105,7 @@ class Page {
         cv.gradientRect(0, 0, W, bottom + 8, [[0, shade(0.32, 1)], [0.45, shade(0.12, 1)], [1, C.bg]]);
         const sp = a.spotify;
         G.frame(cv, this.ctx.theme(), [], -1, [
-            a.online() ? null : { text: 'OFFLINE', color: C.warn },
-            sp.linked() ? { text: 'SPOTIFY', color: C.green } : null,
+            sp.linked() && a.online() ? { text: 'SPOTIFY', color: C.green } : null,
         ]);
         this.tabs(cv);
         if (this.tab === 'now') this.nowTab(cv, now, bottom);
@@ -189,6 +188,7 @@ class Page {
 
     controls(cv, cx, cy, np) {
         const sp = this.app.spotify, on = sp.linked();
+        if (!this.app.online()) return;        // the buttons work through Spotify: none without internet (the car's own still do)
         if (!on) {
             // not linked: no dead buttons, one that says what they need
             const label = 'Link Spotify for play and skip', w = cv.textWidth(label, 18, font('bold')) + 56;
@@ -231,7 +231,7 @@ class Page {
         if (a.drivingLock()) return msg('Lyrics hidden while driving', 'Settings: Lyrics while driving');
         const st = L.status;
         if (st === 'loading') return msg('Finding the lyrics...');
-        if (st === 'offline') return msg('Lyrics need internet', 'Turn on the MGU Store internet uplink (your phone\'s hotspot, a USB stick or Wi-Fi). Songs played before still show without it.');
+        if (st === 'offline') return msg('No lyrics saved for this song yet', 'Noted: they are saved here by themselves the next time the car is online.');
         if (st === 'instrumental') return msg('Instrumental');
         if (st === 'notfound') return msg('No lyrics found for this song', 'Neither LRCLIB nor NetEase has it yet: asked again tomorrow.');
         if (st === 'error') return msg('Couldn\'t get the lyrics', L.why || '');
@@ -414,7 +414,7 @@ class Page {
         }
         cv.text('Link your Spotify', lx, 136, 34, C.text, font('bold'));
         const lines = ['See the album art, play, pause and skip, and start your playlists from here. Spotify keeps playing on your phone through CarPlay as now.',
-            'You scan a code with your phone and sign in there: nothing to type on the car. Needs Spotify Premium and the car online (the MGU Store internet uplink).'];
+            'You scan a code with your phone and sign in there: nothing to type on the car. Needs Spotify Premium and the car online.'];
         let y = 186;
         lines.forEach((s) => wrap(cv, s, 22, 'label', 1150, 3).forEach((r) => { cv.text(r, lx, y, 22, C.dim, font('label')); y += 32; }));
         y += 8;

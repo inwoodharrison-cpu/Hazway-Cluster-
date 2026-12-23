@@ -35,6 +35,14 @@ function textIn(v, depth) {
     for (let i = 0; i < ks.length; i++) { if (/type|kind|key/i.test(ks[i])) continue; const t = textIn(v[ks[i]], (depth || 0) + 1); if (t) return t; }
     return '';
 }
+/** The picture's path in a metadata value (the head unit's own copy of the phone's cover), or ''. */
+function coverIn(v, depth) {
+    if (typeof v === 'string') return /^(file:\/\/)?\/(tmp|var)\/\S.*\.(jpe?g|png)$/i.test(v.trim()) ? v.trim() : '';
+    if (!v || typeof v !== 'object' || Buffer.isBuffer(v) || depth > 5) return '';
+    const ks = Object.keys(v);
+    for (let i = 0; i < ks.length; i++) { const f = coverIn(v[ks[i]], depth + 1); if (f) return f; }
+    return '';
+}
 /** currentItemMetadata, as a list of pairs or a plain object -> { title, artist, album } or null. */
 function playerItem(v) {
     const o = {};
@@ -52,7 +60,7 @@ function playerItem(v) {
         Object.keys(x).forEach((k) => { if (typeof x[k] === 'string') { if (/^(title|artist|album)$/i.test(k)) put(k, x[k]); } else walk(x[k], depth + 1); });
     };
     walk(v, 0);
-    return o.TITLE ? { title: o.TITLE, artist: o.ARTIST || o.ALBUM_ARTIST || '', album: o.ALBUM || '' } : null;
+    return o.TITLE ? { title: o.TITLE, artist: o.ARTIST || o.ALBUM_ARTIST || '', album: o.ALBUM || '', cover: coverIn(v, 0) } : null;
 }
 
 /** The media tile's texts -> { title, artist } or null. known: texts that are the artist or the album. */
@@ -100,7 +108,7 @@ class Song {
         const list = Object.keys(this.players).map((k) => Object.assign({ inst: k, s: score(this.players[k]) }, this.players[k])).filter((p) => p.s > 0).sort((a, b) => b.s - a.s || b.at - a.at);
         const p = list[0];
         // the screen's own title, unless it is this player's artist or album under the wrong name
-        if (p && !(title && !same(title, p.title) && !same(title, p.artist) && !same(title, p.album))) { this.from = 'player ' + p.inst; return { title: p.title, artist: p.artist || artist, album: p.album || album }; }
+        if (p && !(title && !same(title, p.title) && !same(title, p.artist) && !same(title, p.album))) { this.from = 'player ' + p.inst; return { title: p.title, artist: p.artist || artist, album: p.album || album, cover: p.cover || '' }; }
         const m = menuItem(this.menu, artist || (title && free[0]) || '', album);
         if (title) { this.from = 'lines'; return { title, artist: artist || free[0] || (m && m.artist) || '', album }; }
         if (artist || album) {

@@ -104,7 +104,9 @@ A second app for the centre screen: what's playing with its **lyrics, timed to t
 
 <p align="center"><img src="docs/images/music-playlists.png" width="900" alt="Your Spotify playlists"></p>
 
-**Internet:** lyrics and Spotify need the car online through MGU Store's **internet uplink** (Store → Settings → Internet): your phone's hotspot over Wi-Fi, a USB Ethernet or LTE stick, or USB tethering. Note: tethering an iPhone **over USB** stops USB music from that phone while it tethers; Wi-Fi hotspot or a stick avoids that.
+**Without internet** (no phone connected to the Store) the app still shows the song, artist, album, position and the **album cover**, all from the car itself, and the lyrics of every song saved before. A song without saved lyrics is noted, and its lyrics are fetched by themselves the next time the car is online. Play, skip and playlists go through Spotify, so those need internet; the car's own buttons always work.
+
+**Internet:** new lyrics and Spotify need the car online through MGU Store's **internet uplink** (Store → Settings → Internet): your phone's hotspot over Wi-Fi, a USB Ethernet or LTE stick, or USB tethering. Note: tethering an iPhone **over USB** stops USB music from that phone while it tethers; Wi-Fi hotspot or a stick avoids that.
 
 **Linking Spotify** (once): open the **Spotify** tab, tap **Link Spotify**, scan the code with your phone, sign in to Spotify and tap **Agree**. The car never sees your password: the page on this repository's GitHub Pages (`docs/spotify/`) just passes Spotify's one-time code to the car, which can only use it with a secret that never leaves the car. Unlink there any time.
 
