@@ -26,6 +26,7 @@ const TABS = [['now', 'Now Playing'], ['lists', 'Playlists'], ['spotify', 'Spoti
 const ART = { x: 40, y: 104, s: 360 };      // the cover
 const TX = 590, TW = 970;                   // the song and its lyrics, beside the record
 const LEAD = 0;             // s: lines show as they are sung (they were 0.15 s early: with CarPlay's own lag, ahead)
+const LAG = 0.4;            // s: what is heard comes after the position told (seen in the car: the words ran ahead)
 
 Object.assign(themes.THEMES.m_tricolour, { sel: C.blue, selText: '#ffffff', accent2: C.blueHi, bg: C.bg });
 
@@ -273,7 +274,7 @@ class Page {
         if (!timed) return this.plainLyrics(cv, now, np, L.plain.filter((x) => x.trim()), src);
         // every line with its words' times: the lyrics' own where they have them, else worked out (words.js)
         if (this.wordsOf !== L) { this.wordsOf = L; this.wordLines = wordTimes(L.lines); }
-        const lines = this.wordLines, off = Number(set('lyricsOffset')) || 0, t = (np.position || 0) + off;
+        const lines = this.wordLines, off = Number(set('lyricsOffset')) || 0, t = (np.position || 0) + off - LAG;
         let cur = -1;
         this.lyrT = t;
         for (let i = 0; i < lines.length; i++) { if (lines[i].t <= t + LEAD) cur = i; else break; }
