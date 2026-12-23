@@ -12,6 +12,9 @@
  *   - layers already up are dropped at 12 or 5 and lower, so cluster-render (and our client's replay after a
  *     reconnect) has nothing to map again as the cluster goes; at 8 or an unknown state they stay;
  *   - when the state is back to normal (7 ignition on, 10 drive-ready) the layout is built again.
+ * While the engine turns or the car moves (running(), from fresh rpm / speed samples) nothing is held back or dropped,
+ * whatever the state says: a stray "switching off" on the road blanked the cluster and built it all again.
+ *
  * A car (or the bench) that never sends the state is not held back at all, as before this guard; that is logged once.
  *
  * The state: de.bmw.infrastructure.VehicleCondition / VehicleCondition.statusConditionVehicle, names or wire numbers
@@ -30,8 +33,9 @@ const NOT_SEEN_LOG_MS = 30000;   // no state by then: say once that nothing is h
 const isNum = (v) => typeof v === 'number' && isFinite(v);
 
 class VehicleState {
-    constructor(log, onChange) {
+    constructor(log, onChange, running) {
         this.log = log;
+        this.running = running || (() => false);
         this.onChange = onChange || (() => {});
         this.state = undefined;      // the last KNOWN state (number)
         this.known = null;           // null: nothing sent yet; false: the last one sent isn't a state we know
@@ -57,24 +61,30 @@ class VehicleState {
             this.raw = raw;
             this.known = n !== undefined;
             if (n !== undefined) this.state = n;
-            const k = this._key();
-            if (k !== this.was) {
-                const before = this.was;
-                this.was = k;
-                this.log.info('vehicle state ' + this.text() + ': ' + (this.drop() ? 'layers dropped (the car is switching off)'
-                    : this.hold() ? 'no new layer until the car is on' : 'layers allowed') + ' (was ' + before + ')');
-                this.onChange();
-            }
+            this.check();
         } catch (e) { this.log.warn('vehicle state: ' + (e && e.message || e)); }
+    }
+
+    /** What the state asks for, looked at again (each tick): onChange() when it differs from last time. */
+    check() {
+        const k = this._key();
+        if (k === this.was) return;
+        const before = this.was;
+        this.was = k;
+        this.log.info('vehicle state ' + this.text() + ': ' + (k === 'drop' ? 'layers dropped (the car is switching off)'
+            : k === 'hold' ? 'no new layer until the car is on' : 'layers allowed') + ' (was ' + before + ')');
+        this.onChange();
     }
 
     /** No new layer now: off / parked (5 and lower), drive readiness starting (8) or ending (12), or a state we don't know. */
     hold() {
+        if (this.running()) return false;
         const c = this.state;
         return this.known === false || (isNum(c) && (c <= 5 || c === 8 || c === 12));
     }
     /** Drop what is up: drive readiness ending (12) or off (5 and lower), by the last known state (as Redline). */
     drop() {
+        if (this.running()) return false;
         const c = this.state;
         return isNum(c) && (c <= 5 || c === 12);
     }

@@ -911,6 +911,33 @@ void main() {
 `;
 
 
+const DIGITS = `// Up to 4 characters from a font's own picture (R8, bound to u_font), for a cluster-render "effect" layer
+// (GLSL ES 1.00): the big speed and gear. u_g: per character x in the layer, x and y in the picture, width (px; 0 =
+// none). A new value is one uniform message, no pixels. v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform sampler2D u_font;
+uniform vec2 u_size;
+uniform vec2 u_tex;
+uniform float u_gh;
+uniform vec4 u_g[4];
+uniform vec4 u_color;
+
+void main() {
+    vec2 p = v_uv * u_size;
+    float ink = 0.0;
+    for (int i = 0; i < 4; i++) {
+        vec4 g = u_g[i];
+        float x = p.x - g.x;
+        if (x >= 0.0 && x < g.w && p.y < u_gh) ink = max(ink, texture2D(u_font, (g.yz + vec2(x, p.y)) / u_tex).r);
+    }
+    gl_FragColor = vec4(u_color.rgb, u_color.a * ink);
+}
+`;
 const ATEXT = `// Atlas text for a cluster-render "effect" layer (GLSL ES 1.00): u_cells equal cells across the layer, each
 // showing one glyph of the R8 glyph atlas bound to u_font (u_grid.x columns by u_grid.y rows of cells), picked
 // by the codes in u_text (32 codes, 4 to a vec4; below 0 = empty). A new value is one uniform message, no
@@ -1870,12 +1897,12 @@ void main() {
     }
 
     // the monogram: two slanted uprights in white and a rising crossbar in Portimao Blue
-    if (!mapUp && u_emblem.w > 0.5) {
+    // (only the pixels round it: this layer covers the whole panel)
+    if (!mapUp && u_emblem.w > 0.5 && abs(p.x - u_emblem.x) < u_emblem.z * 0.5 + 4.0 && abs(p.y - u_emblem.y) < u_emblem.z * 0.5 + 4.0) {
         vec2 e = p - u_emblem.xy;
         float H = u_emblem.z * 0.5;
         vec2 k = vec2(e.x + e.y * 0.2, e.y);
         float sw = H * 0.17, gx = H * 0.46;
-        float up = min(box(k - vec2(-gx, 0.0), vec2(sw, H)), box(k - vec2(gx, 0.0), vec2(sw, H)));
         vec2 kb = vec2(k.x, k.y + k.x * 0.16);
         float bar = box(kb, vec2(gx - sw, H * 0.15));
         // drawn in: the left upright grows up, the right one down, then the crossbar wipes across
@@ -1924,8 +1951,8 @@ void main() {
     }
 
     // fuel (red when low) and oil (blue when cold, red when hot)
-    c = vbar(c, p, u_fuelG, u_fuelG.w < 0.12 ? RED : WHITE, false);
-    c = vbar(c, p, u_oilG, u_oilG.w < 0.25 ? vec3(0.3, 0.55, 1.0) : (u_oilG.w > 0.85 ? RED : WHITE), true);
+    if (abs(p.x - u_fuelG.x) < 20.0) c = vbar(c, p, u_fuelG, u_fuelG.w < 0.12 ? RED : WHITE, false);
+    if (abs(p.x - u_oilG.x) < 20.0) c = vbar(c, p, u_oilG, u_oilG.w < 0.25 ? vec3(0.3, 0.55, 1.0) : (u_oilG.w > 0.85 ? RED : WHITE), true);
 
     // the shift light: segments light from both ends towards the middle, all of them flash at the shift point
     if (u_shiftL.w > 0.0 && abs(p.y - u_shiftL.z) < 6.0) {
@@ -1961,4 +1988,4 @@ void main() {
 }
 `;
 
-module.exports = { shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, hzdash: HZDASH };
+module.exports = { shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, digits: DIGITS, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, hzdash: HZDASH };

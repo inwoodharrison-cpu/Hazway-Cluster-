@@ -76,7 +76,7 @@
     },
     {
       "id": "speed",
-      "type": "text",
+      "type": "digits",
       "class": "content",
       "z": 5,
       "x": 110,
@@ -100,11 +100,12 @@
       "text": "{{u:speedLc}}",
       "font": "h_unit",
       "color": "accent",
-      "align": "left"
+      "align": "left",
+      "pack": "left"
     },
     {
       "id": "gear",
-      "type": "text",
+      "type": "digits",
       "class": "content",
       "z": 5,
       "x": 1360,
@@ -128,7 +129,8 @@
       "text": "{{mode}}",
       "font": "h_mode",
       "color": "accent",
-      "align": "left"
+      "align": "left",
+      "pack": "right"
     },
     {
       "id": "rpm0",
@@ -142,7 +144,9 @@
       "text": "0",
       "font": "h_scale",
       "color": "dim",
-      "align": "center"
+      "align": "center",
+      "pack": "scale",
+      "conn": 1
     },
     {
       "id": "rpm1",
@@ -156,7 +160,9 @@
       "text": "1",
       "font": "h_scale",
       "color": "dim",
-      "align": "center"
+      "align": "center",
+      "pack": "scale",
+      "conn": 1
     },
     {
       "id": "rpm2",
@@ -170,7 +176,9 @@
       "text": "2",
       "font": "h_scale",
       "color": "dim",
-      "align": "center"
+      "align": "center",
+      "pack": "scale",
+      "conn": 1
     },
     {
       "id": "rpm3",
@@ -184,7 +192,9 @@
       "text": "3",
       "font": "h_scale",
       "color": "dim",
-      "align": "center"
+      "align": "center",
+      "pack": "scale",
+      "conn": 1
     },
     {
       "id": "rpm4",
@@ -198,7 +208,9 @@
       "text": "4",
       "font": "h_scale",
       "color": "dim",
-      "align": "center"
+      "align": "center",
+      "pack": "scale",
+      "conn": 1
     },
     {
       "id": "rpm5",
@@ -212,7 +224,9 @@
       "text": "5",
       "font": "h_scale",
       "color": "dim",
-      "align": "center"
+      "align": "center",
+      "pack": "scale",
+      "conn": 1
     },
     {
       "id": "rpm6",
@@ -226,7 +240,9 @@
       "text": "6",
       "font": "h_scale",
       "color": "dim",
-      "align": "center"
+      "align": "center",
+      "pack": "scale",
+      "conn": 1
     },
     {
       "id": "rpm7",
@@ -240,7 +256,9 @@
       "text": "7",
       "font": "h_scale",
       "color": "dim",
-      "align": "center"
+      "align": "center",
+      "pack": "scale",
+      "conn": 1
     },
     {
       "id": "rpm8",
@@ -254,7 +272,9 @@
       "text": "8",
       "font": "h_scale",
       "color": "dim",
-      "align": "center"
+      "align": "center",
+      "pack": "scale",
+      "conn": 1
     },
     {
       "id": "fuel_e",
@@ -268,7 +288,9 @@
       "text": "0",
       "font": "h_gl",
       "color": "dim",
-      "align": "left"
+      "align": "left",
+      "pack": "fuel",
+      "conn": 1
     },
     {
       "id": "fuel_f",
@@ -282,7 +304,9 @@
       "text": "1",
       "font": "h_gl",
       "color": "dim",
-      "align": "left"
+      "align": "left",
+      "pack": "fuel",
+      "conn": 1
     },
     {
       "id": "fuel_icon",
@@ -294,7 +318,9 @@
       "w": 24,
       "h": 28,
       "icon": "fuel",
-      "color": "dim"
+      "color": "dim",
+      "pack": "fuel",
+      "conn": 1
     },
     {
       "id": "oil_hot",
@@ -308,7 +334,9 @@
       "text": "{{temp:150}}",
       "font": "h_gl",
       "color": "dim",
-      "align": "right"
+      "align": "right",
+      "pack": "oil",
+      "conn": 1
     },
     {
       "id": "oil_cold",
@@ -322,7 +350,9 @@
       "text": "{{temp:50}}",
       "font": "h_gl",
       "color": "dim",
-      "align": "right"
+      "align": "right",
+      "pack": "oil",
+      "conn": 1
     },
     {
       "id": "oil_icon",
@@ -334,7 +364,9 @@
       "w": 36,
       "h": 24,
       "icon": "oilcan",
-      "color": "dim"
+      "color": "dim",
+      "pack": "oil",
+      "conn": 1
     },
     {
       "id": "strip_cover_l",
@@ -467,7 +499,10 @@
       "fit": [
         "h_nps"
       ],
-      "ellipsis": true
+      "ellipsis": true,
+      "pack": "music",
+      "conn": 1,
+      "demoTag": true
     },
     {
       "id": "np_artist",
@@ -483,7 +518,9 @@
       "color": "accent",
       "align": "center",
       "toggle": "!mapUp",
-      "ellipsis": true
+      "ellipsis": true,
+      "pack": "music",
+      "conn": 1
     }
   ]
 }

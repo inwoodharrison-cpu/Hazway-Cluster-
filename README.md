@@ -76,6 +76,7 @@ This has been built and run on the desktop test bench, not yet on a car. Before 
 
 - Check the speed, gear, fuel, range and oil temperature against BMW's own readouts.
 - Check that BMW's warning lights still show on top.
+- Keep **cluster-render** up to date in the Store: versions before 0.8.18 could drop every cluster layer about 10 seconds after it appeared and bring it back 30 seconds later, and 0.9.0 stopped shader-heavy themes restarting the cluster.
 - Compare the torque and power readings with the M sport display on the centre screen, if you have it.
 - Press Comfort, Sport and Sport Plus and check each shows the layout you expect.
 - Check the shift light comes on before your redline (Settings: redline and shift point).

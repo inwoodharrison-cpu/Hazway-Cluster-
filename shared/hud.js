@@ -113,6 +113,10 @@
  *             widest advance and h = its cell height, logged at creation), and a new value is one uniform
  *             message of glyph codes. "text" tokens as text, "font", "color" role, "align" left | right | center.
  *             Up to 32 cells; only the characters the font has.
+ *   digits    effect layer (shaders.js digits): up to 4 characters ("text" tokens, "font", "color", "align", "spacing") laid
+ *             out exactly as text, but drawn by the GPU from the font's picture (an R8 asset sent once): a new value is
+ *             one short message and is looked at every tick. For the speed and gear, which as text sent up to 280 KB of
+ *             pixels a change through the shared upload budget. Falls back to text if the service refuses the asset.
  *   meter     effect layer (shaders.js meter): a segmented bar, "signal" between "min" and "max" (raw units: km/h, C,
  *             bar, rpm), "segments" (20), "gap" px (4), "vertical": true fills upward; "colors" [3 roles] lit below
  *             "at"[0] / up to "at"[1] / past it (fractions of the bar), "trackColor" (track); "peak": ms (true = 3 s)
@@ -165,6 +169,8 @@
  *             Any text or badge with "navHide": true is drawn empty while the nav widget shows a turn (a layout with no
  *             free corner puts the directions over something less needed then).
  * Any image widget: "own": true gives it its own image layer instead of a place in a packed sheet (above).
+ * Any packed image widget: "pack": "<name>": it shares one sheet with the others of that name, class, z and connection, whatever its
+ *             size, and with nothing else. "demoTag": true: the demo show's DEMO tag joins this widget's sheet.
  * Any widget: "conn": 0..3 puts its layer (or its sheet) on that connection to cluster-render. The 8-layer limit
  *   is per connection, so a second socket from the same app gets another 8 (DukeAPenguin saw 28 layers over four
  *   sockets on his car, Nov 5 2026; the calibration grids probe it here: L5..L16 on connections 2..4). 0 (the
@@ -308,6 +314,8 @@ const MAX_CONN = 4;              // connections a layout may ask for ("conn"): 3
 const MAP_SLOT = [416, 120, 1088, 480];
 const PIXEL_BYTES = 16 * 1024 * 1024;   // cluster-render's pixel memory for every app's images together (CompositorLimits.pixel_bytes)
 const SHEET_AREA_FRAC = 4;       // the first sheet size limit: 1/4 of the target area (see the header)
+const MODE_SETTLE_MS = 400;      // a drive mode this long before its layout is built
+const RUNNING_MS = 1500;         // the engine turns / the car moves: a changed rpm or speed no older than this
 const TICK_MS = 50;              // 20 Hz: shift bar and gauges
 const TEXT_MS = 200;             // text re-draws at most 5 times a second (what BMW's own readouts do)
 const TARGET_SIZES = { hud: [800, 480], panel: [1920, 720] };
@@ -632,7 +640,7 @@ class HudApp {
         this.testAt = null;              // the shift-light test's start (Date.now()), while it runs
         this.nightOn = false;            // the layout was built with the night colours (nightDim)
 
-        this.vstate = new VehicleState(this.log, () => this._guard('vehicle state', () => this._vehicleState()));
+        this.vstate = new VehicleState(this.log, () => this._guard('vehicle state', () => this._vehicleState()), () => this._running());
         this.cue = new ShiftCue(ctx.dataDir, this.log);
         this.slotBumps = {};             // { slot id: sensor id }: a hot temperature shown there for now (smart_temps.js)
         this._setupVehicleData();
@@ -881,6 +889,12 @@ class HudApp {
         this.car.setRedline(this.setting('redline'));
         this.gBuf = [];                  // [t, lat, long] of the last G_AVG_MS
         this.gSm = null;                 // { lat, long, at }: their average
+        this.car.onSample((d) => {
+            if (d.demo) return;
+            this.samples = (this.samples || 0) + 1;
+            if (d.rpm !== this.seenRpm) { this.seenRpm = d.rpm; if (d.rpm > 400) this.runAt = Date.now(); else if (!(d.speed > 5)) this.runAt = 0; }
+            if (d.speed !== this.seenSpeed) { this.seenSpeed = d.speed; if (d.speed > 5) this.runAt = Date.now(); }
+        });
         this.car.onSample((d, t) => this._gSample(d, t), () => { this.gBuf = []; this.gSm = null; this.resetG(); });
         this.resetG();
         this.score = new ShiftScore(this.car, () => ({
@@ -910,10 +924,13 @@ class HudApp {
         c.on('ready', () => {
             this.log.info('cluster-render ready' + tag + ' (backend=' + c.backend + (c.hostLayers ? ', hosts from layers' : '') + ')');
             if (ci === 0 && this.waze && this.target === 'panel') this.waze.hosting(c.hostLayers === true);
-            if (ci === 0) this._rebuild(); else this._status();
+            // Back after a drop: the client has just sent every layer again by itself. Building the layout again on top
+            // of that dropped them all and uploaded everything a second time, right when the cluster was struggling.
+            if (ci === 0 && (!this.widgets.size || this.rebuildDue || this._layoutName() !== this.activeName)) this._rebuild(); else this._status();
         });
         c.on('disconnected', () => {
             this.log.warn('cluster-render disconnected' + tag + ', client will retry');
+            this.layerStates.forEach((st, key) => { if (key.indexOf(ci + ':') === 0) { this.layerStates.delete(key); clearTimeout(this.stallTimers.get(key)); this.stallTimers.delete(key); } });
             if (ci === this.hostCi && this.waze) this.waze.hostState(null);
             this._status();
         });
@@ -959,6 +976,12 @@ class HudApp {
         c.on('refused', (op, ref, reason) => {
             const w = this._widgetOf(ci, ref);
             this.log.warn('refused ' + op + ' on ' + ref + tag + (w ? ' (' + w + ')' : '') + ': ' + reason);
+            // the speed and gear must always show: without glyph atlases ("digits") they are drawn as pixels, as before
+            if (!this.noDigits && this._isDigits(ci, ref)) {
+                this.noDigits = true;
+                this.log.warn('digits: drawn as pixels from now on');
+                setTimeout(() => this._rebuild(), 0);
+            }
             if (!this.refused) this.refused = (w || op) + ': ' + reason;   // the first one, until the next rebuild
             this._statusSoon();
         });
@@ -1005,6 +1028,7 @@ class HudApp {
         this.tickTimer = setInterval(() => this._guard('tick', () => this._tick()), TICK_MS);
         // Auto theme: check for sunrise / sunset once a minute; the status line too
         this.themeTimer = setInterval(() => this._guard('theme check', () => {
+            this._health();
             if (this._themeName() !== this.themeName || this._nightDim() !== this.nightOn || this._hudHoliday() !== (this.hudHoliday || null) ||
                 this._holidayNow() !== (this.holidayAt || null)) this._rebuild();
             this._status();
@@ -1142,6 +1166,8 @@ class HudApp {
         this._guard('screen stop', () => this.screen.stop());
         this.clients.forEach((c) => c.close());
         this.atlases.clear();
+        clearTimeout(this.modeT);
+        if (this.digitFonts) this.digitFonts.clear();
         if (this.gEnvTex) this.gEnvTex.clear();
     }
 
@@ -1180,6 +1206,7 @@ class HudApp {
     _atlasBytes() {
         let n = 0;
         this.atlases.forEach((a) => { n += a.bytes; });
+        if (this.digitFonts) this.digitFonts.forEach((a) => { n += a.bytes; });
         return n;
     }
 
@@ -1196,6 +1223,49 @@ class HudApp {
         x.c.pixels(ref, null, Buffer.alloc(G_ENV_TEX, 0));
         this.gEnvTex.set(key, ref);
         return ref;
+    }
+
+    /** Whether that ref is a "digits" widget's layer or its font's asset. */
+    _isDigits(ci, ref) {
+        let yes = false;
+        this.widgets.forEach((x) => { if (x.w.type === 'digits' && x.ci === ci && (x.ref === ref || x.tex === ref)) yes = true; });
+        return yes;
+    }
+
+    /** A "digits" widget's font on its connection: the baked font's own picture as an R8 asset, kept across rebuilds. */
+    _digitFont(fontName, ci) {
+        if (!this.digitFonts) this.digitFonts = new Map();
+        const key = ci + ':' + fontName;
+        if (this.digitFonts.has(key)) return this.digitFonts.get(key);
+        const font = textRaster.loadFont(fontName), h = font.alpha.length / font.width;
+        const c = this._clientAt(ci);
+        const ref = c.asset({ target: this.target, format: 'r8', w: font.width, h, sampling: 'nearest' });
+        if (!ref) throw new Error('font "' + fontName + '": glyph asset refused (' + font.width + 'x' + h + ')');
+        c.pixels(ref, null, font.alpha);
+        const a = { ref, w: font.width, h, bytes: font.width * h * 2, metrics: font.metrics };
+        this.digitFonts.set(key, a);
+        return a;
+    }
+
+    /** Up to 4 glyphs of `s` laid out as hud_text.js does it: [x in the widget, x and y in the font's picture, width] each. */
+    _digitQuads(w, a, s) {
+        const text = String(s).slice(0, 4), G = a.metrics.glyphs, out = [];
+        const width = textRaster.measure(text, w.font, w.spacing);
+        let pen = w.align === 'right' ? w.w - width : w.align === 'center' ? Math.round((w.w - width) / 2) : 0;
+        for (let i = 0; i < 4; i++) {
+            const g = i < text.length ? G[text[i]] : null;
+            out.push(g ? Math.round(pen + g.ox) : 0, g ? g.x : 0, g ? g.y : 0, g ? g.w : 0);
+            if (i < text.length) pen += ((g || G[' '] || {}).advance || 0) + (w.spacing || 0);
+        }
+        return out;
+    }
+
+    /** A uniform, sent only when its value changed since the last time for this widget. */
+    _uni(x, name, vals) {
+        const u = x.uni || (x.uni = {}), k = vals.join(' ');
+        if (u[name] === k) return;
+        u[name] = k;
+        x.c.uniform(x.ref, name, vals);
     }
 
     /** The glyph codes of a text in an atlas widget's cells, aligned; -1 is an empty cell. */
@@ -1400,7 +1470,13 @@ class HudApp {
         if (m === this.driveMode && variant === this.driveVariant && phev === this.drivePhev) return;
         this.log.info('drive mode ' + MODE_NAME[m] + (variant ? ' ' + variant : '') + (phev ? ' (' + phev + ')' : '') + ' (' + raw + ')');
         this.driveMode = m; this.driveVariant = variant; this.drivePhev = phev;
-        if (this._layoutName() !== this.activeName) this._rebuild(); else this._status();
+        clearTimeout(this.modeT); this.modeT = null;
+        // a new layout only once the mode has settled: pressing through the modes builds the last one, once
+        if (this._layoutName() !== this.activeName) {
+            if (!this.activeName || this.activeName === 'off') { this._rebuild(); return; }
+            this.modeT = setTimeout(() => { this.modeT = null; if (this._layoutName() !== this.activeName) this._rebuild(); }, MODE_SETTLE_MS);
+        }
+        this._status();
     }
 
     _diag(name, v, drop) {
@@ -1992,7 +2068,9 @@ class HudApp {
     }
 
     _rebuildInner() {
-        if (!this.client.ready) return; // the 'ready' handler calls us again
+        if (!this.client.ready) { this.rebuildDue = true; return; } // the 'ready' handler calls us again
+        this.rebuildDue = false;
+        clearTimeout(this.modeT); this.modeT = null;
         if (this._vehKeep()) return;
         this._layerRefs().forEach((r) => r.c.drop(r.ref));
         this.placed = [];
@@ -2049,6 +2127,7 @@ class HudApp {
         const keepStrip = this.setting('keepStrip') === true;
         const shown = layout.widgets.filter((w) => !(w.toggle && !this._toggleOn(w.toggle)) && !(w.themes && w.themes.indexOf(this.themeName) < 0)
             && !(keepStrip && w.stripRow))
+            .map((w) => (w.type === 'digits' && this.noDigits ? Object.assign({}, w, { type: 'text' }) : w))
             .map((w) => (w.stripRow ? Object.assign({}, w) : w));
         this.shown = shown;              // for a scale to find its rev bar (driver camera wings)
         this._setNeeds(shown);
@@ -2164,9 +2243,11 @@ class HudApp {
                 // the strip row: one sheet a side of BMW's gear window, never shared with the rest (a sheet's box must not
                 // reach over the window: car test Nov 14 2026, BMW blacks out its gear slot while its strip is covered)
                 if (!s.members.every((m) => (m.stripRow || '') === (w.stripRow || ''))) continue;
-                if (u.w * u.h <= maxPx && (u.w * u.h <= waste * own || w.stripRow)) { sheet = s; box = u; }
+                // "pack": the layout says which widgets share a sheet; nothing else joins them, no size limit
+                if (s.pack !== (w.pack || '')) continue;
+                if (w.pack || (u.w * u.h <= maxPx && (u.w * u.h <= waste * own || w.stripRow))) { sheet = s; box = u; }
             }
-            if (!sheet) { sheet = { kind: 'sheet', klass, z, conn, x: w.x, y: w.y, w: w.w, h: w.h, members: [], ref: 0, c: null, ci: conn, buf: null }; plan.push(sheet); }
+            if (!sheet) { sheet = { kind: 'sheet', klass, z, conn, x: w.x, y: w.y, w: w.w, h: w.h, members: [], pack: w.pack || '', ref: 0, c: null, ci: conn, buf: null }; plan.push(sheet); }
             else { sheet.x = box.x; sheet.y = box.y; sheet.w = box.w; sheet.h = box.h; }
             sheet.members.push(w);
         });
@@ -2244,7 +2325,21 @@ class HudApp {
         const x = { w, ref, c, ci: sheet ? sheet.ci : this._connOf(w), sheet: sheet || null, last: null, lastPaint: 0, px: null };
         this.widgets.set(w.id, x);
         const t = this.theme;
-        if (w.type === 'atext') {
+        if (w.type === 'digits') {
+            let a;
+            try { a = this._digitFont(w.font, x.ci); } catch (e) {
+                this.noDigits = true;            // drawn as pixels instead, on a rebuild of its own
+                setTimeout(() => this._rebuild(), 0);
+                throw e;
+            }
+            x.digits = a; x.tex = a.ref;
+            c.bind(ref, 'u_font', a.ref);
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_tex', [a.w, a.h]);
+            c.uniform(ref, 'u_gh', [a.metrics.cellHeight]);
+            c.uniform(ref, 'u_color', rgba(color(t, w.color || 'fg')));
+            this._update(x, Date.now(), true);
+        } else if (w.type === 'atext') {
             const a = this._atlas(w.font, x.ci);
             x.atlas = a;
             x.cells = Math.max(1, Math.min(32, isNum(w.cells) ? Math.floor(w.cells) : Math.floor(w.w / a.cellW)));
@@ -2715,8 +2810,19 @@ class HudApp {
         this._status();
     }
 
+    /** The engine turns or the car moves, by fresh samples of the car's own (not the demo's). */
+    _running() { return !!this.runAt && Date.now() - this.runAt < RUNNING_MS; }
+
+    /** Once a minute while driving, for the log: how late our own ticks ran at worst and how many car samples came. */
+    _health() {
+        if (this._running()) this.log.info('health: worst tick gap ' + (this.gapMax || 0) + ' ms (50 is on time), ' + (this.samples || 0) + ' speed / rpm samples in the last minute');
+        this.gapMax = 0; this.samples = 0;
+    }
+
     _tick() {
         const now = Date.now();
+        if (this.lastTickT) this.gapMax = Math.max(this.gapMax || 0, now - this.lastTickT);
+        this.vstate.check();
         this._smoothRpm(now);
         this._cueTick(now);
         if (now - (this.bumpAt || 0) >= 1000) { this.bumpAt = now; smartTemps.bumpTick(this); }
@@ -2764,7 +2870,13 @@ class HudApp {
 
     _update(x, now, force) {
         const w = x.w;
-        if (w.type === 'atext') {
+        if (w.type === 'digits') {
+            // the big speed and gear: looked at every tick (50 ms), and a new value is one short message, no pixels
+            const s = this._resolve(w.text);
+            if (!force && s === x.last) return;
+            x.last = s; x.lastPaint = now;
+            x.c.uniform(x.ref, 'u_g', this._digitQuads(w, x.digits, s), { type: 'vec4' });
+        } else if (w.type === 'atext') {
             if (!force && now - x.lastPaint < (w.rate || TEXT_MS)) return;
             const s = this._resolve(w.text);
             if (!force && s === x.last) return;
@@ -3015,13 +3127,13 @@ class HudApp {
             const key = vals.join('|');
             if (!force && key === x.last) return;
             x.last = key;
-            if (w.shiftLight) x.c.uniform(x.ref, 'u_shiftL', [lit, flash, w.shiftLight[0] - w.y, w.shiftLight[1]]);
-            x.c.uniform(x.ref, 'u_anim', anim ? [P, x.introMoving ? 2 : 1] : [0, 0]);
-            x.c.uniform(x.ref, 'u_rpm', [vals[1]]);
-            x.c.uniform(x.ref, 'u_spd', [w.spd[0] - w.x, w.spd[1] - w.x, w.spd[2] - w.y, vals[0]]);
-            x.c.uniform(x.ref, 'u_fuelG', [w.fuelBar[0] - w.x, w.fuelBar[1] - w.y, w.fuelBar[2] - w.y, vals[2]]);
-            x.c.uniform(x.ref, 'u_oilG', [w.oilBar[0] - w.x, w.oilBar[1] - w.y, w.oilBar[2] - w.y, vals[3]]);
-            x.c.uniform(x.ref, 'u_roadY', [(w.roadTop || w.vp[1]) - w.y, vals[4], 0, w.road === false ? 0 : 1]);
+            if (w.shiftLight) this._uni(x, 'u_shiftL', [lit, flash, w.shiftLight[0] - w.y, w.shiftLight[1]]);
+            this._uni(x, 'u_anim', anim ? [P, x.introMoving ? 2 : 1] : [0, 0]);
+            this._uni(x, 'u_rpm', [vals[1]]);
+            this._uni(x, 'u_spd', [w.spd[0] - w.x, w.spd[1] - w.x, w.spd[2] - w.y, vals[0]]);
+            this._uni(x, 'u_fuelG', [w.fuelBar[0] - w.x, w.fuelBar[1] - w.y, w.fuelBar[2] - w.y, vals[2]]);
+            this._uni(x, 'u_oilG', [w.oilBar[0] - w.x, w.oilBar[1] - w.y, w.oilBar[2] - w.y, vals[3]]);
+            this._uni(x, 'u_roadY', [(w.roadTop || w.vp[1]) - w.y, vals[4], 0, w.road === false ? 0 : 1]);
         } else if (w.type === 'mview') {
             const us = this.setting('units') === 'us';
             const sp = this._raw('speed'), rpm = this._raw('rpm'), fuel = this._raw('fuel'), oil = this._raw('oil');

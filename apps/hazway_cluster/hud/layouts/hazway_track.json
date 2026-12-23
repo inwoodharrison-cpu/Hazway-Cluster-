@@ -136,26 +136,29 @@
       "z": 5,
       "x": 780,
       "y": 190,
-      "w": 200,
+      "w": 118,
       "h": 21,
       "text": "TORQUE",
       "font": "h_mode",
       "color": "dim",
-      "align": "left"
+      "align": "left",
+      "pack": "mid"
     },
     {
       "id": "torque_val",
       "type": "text",
       "class": "content",
       "z": 5,
-      "x": 890,
+      "x": 898,
       "y": 176,
-      "w": 200,
+      "w": 192,
       "h": 42,
       "text": "{{torqueNm}}",
       "font": "h_mid",
       "color": "fg",
-      "align": "right"
+      "align": "right",
+      "pack": "mid",
+      "demoTag": true
     },
     {
       "id": "torque_u",
@@ -169,7 +172,8 @@
       "text": "Nm",
       "font": "h_unit",
       "color": "accent",
-      "align": "left"
+      "align": "left",
+      "pack": "mid"
     },
     {
       "id": "power_label",
@@ -178,26 +182,28 @@
       "z": 5,
       "x": 780,
       "y": 300,
-      "w": 200,
+      "w": 118,
       "h": 21,
       "text": "POWER",
       "font": "h_mode",
       "color": "dim",
-      "align": "left"
+      "align": "left",
+      "pack": "mid"
     },
     {
       "id": "power_val",
       "type": "text",
       "class": "content",
       "z": 5,
-      "x": 890,
+      "x": 898,
       "y": 286,
-      "w": 200,
+      "w": 192,
       "h": 42,
       "text": "{{power}}",
       "font": "h_mid",
       "color": "fg",
-      "align": "right"
+      "align": "right",
+      "pack": "mid"
     },
     {
       "id": "power_u",
@@ -211,7 +217,8 @@
       "text": "bhp",
       "font": "h_unit",
       "color": "accent",
-      "align": "left"
+      "align": "left",
+      "pack": "mid"
     },
     {
       "id": "run_label",
@@ -220,12 +227,13 @@
       "z": 5,
       "x": 150,
       "y": 472,
-      "w": 300,
+      "w": 250,
       "h": 21,
       "text": "0-60 MPH  {{runState}}",
       "font": "h_mode",
       "color": "dim",
-      "align": "left"
+      "align": "left",
+      "pack": "left"
     },
     {
       "id": "run",
@@ -239,21 +247,23 @@
       "text": "{{run}}",
       "font": "h_mid",
       "color": "fg",
-      "align": "left"
+      "align": "left",
+      "pack": "left"
     },
     {
       "id": "run_best",
       "type": "text",
       "class": "content",
       "z": 5,
-      "x": 330,
+      "x": 400,
       "y": 472,
-      "w": 230,
+      "w": 160,
       "h": 21,
       "text": "BEST {{runBest}}",
       "font": "h_mode",
       "color": "accent",
-      "align": "right"
+      "align": "right",
+      "pack": "left"
     },
     {
       "id": "boost_label",
@@ -267,7 +277,8 @@
       "text": "BOOST",
       "font": "h_mode",
       "color": "dim",
-      "align": "left"
+      "align": "left",
+      "pack": "right"
     },
     {
       "id": "boost",
@@ -276,12 +287,13 @@
       "z": 5,
       "x": 1360,
       "y": 494,
-      "w": 200,
+      "w": 138,
       "h": 42,
       "text": "{{boost}}",
       "font": "h_mid",
       "color": "fg",
-      "align": "left"
+      "align": "left",
+      "pack": "right"
     },
     {
       "id": "boost_u",
@@ -295,25 +307,27 @@
       "text": "{{u:boost}}",
       "font": "h_unit",
       "color": "dim",
-      "align": "left"
+      "align": "left",
+      "pack": "right"
     },
     {
       "id": "oil_t",
       "type": "text",
       "class": "content",
       "z": 5,
-      "x": 1560,
+      "x": 1650,
       "y": 440,
-      "w": 210,
+      "w": 120,
       "h": 27,
       "text": "OIL {{oil}}{{u:temp}}",
       "font": "h_unit",
       "color": "dim",
-      "align": "right"
+      "align": "right",
+      "pack": "right"
     },
     {
       "id": "speed",
-      "type": "text",
+      "type": "digits",
       "class": "content",
       "z": 5,
       "x": 110,
@@ -337,11 +351,12 @@
       "text": "{{u:speedLc}}",
       "font": "h_unit",
       "color": "accent",
-      "align": "left"
+      "align": "left",
+      "pack": "left"
     },
     {
       "id": "gear",
-      "type": "text",
+      "type": "digits",
       "class": "content",
       "z": 5,
       "x": 1360,
@@ -360,12 +375,13 @@
       "z": 5,
       "x": 1360,
       "y": 443,
-      "w": 450,
+      "w": 290,
       "h": 21,
       "text": "{{mode}}",
       "font": "h_mode",
       "color": "accent",
-      "align": "left"
+      "align": "left",
+      "pack": "right"
     },
     {
       "id": "rpm0",
@@ -379,7 +395,9 @@
       "text": "0",
       "font": "h_scale",
       "color": "dim",
-      "align": "center"
+      "align": "center",
+      "pack": "scale",
+      "conn": 1
     },
     {
       "id": "rpm1",
@@ -393,7 +411,9 @@
       "text": "1",
       "font": "h_scale",
       "color": "dim",
-      "align": "center"
+      "align": "center",
+      "pack": "scale",
+      "conn": 1
     },
     {
       "id": "rpm2",
@@ -407,7 +427,9 @@
       "text": "2",
       "font": "h_scale",
       "color": "dim",
-      "align": "center"
+      "align": "center",
+      "pack": "scale",
+      "conn": 1
     },
     {
       "id": "rpm3",
@@ -421,7 +443,9 @@
       "text": "3",
       "font": "h_scale",
       "color": "dim",
-      "align": "center"
+      "align": "center",
+      "pack": "scale",
+      "conn": 1
     },
     {
       "id": "rpm4",
@@ -435,7 +459,9 @@
       "text": "4",
       "font": "h_scale",
       "color": "dim",
-      "align": "center"
+      "align": "center",
+      "pack": "scale",
+      "conn": 1
     },
     {
       "id": "rpm5",
@@ -449,7 +475,9 @@
       "text": "5",
       "font": "h_scale",
       "color": "dim",
-      "align": "center"
+      "align": "center",
+      "pack": "scale",
+      "conn": 1
     },
     {
       "id": "rpm6",
@@ -463,7 +491,9 @@
       "text": "6",
       "font": "h_scale",
       "color": "dim",
-      "align": "center"
+      "align": "center",
+      "pack": "scale",
+      "conn": 1
     },
     {
       "id": "rpm7",
@@ -477,7 +507,9 @@
       "text": "7",
       "font": "h_scale",
       "color": "dim",
-      "align": "center"
+      "align": "center",
+      "pack": "scale",
+      "conn": 1
     },
     {
       "id": "rpm8",
@@ -491,7 +523,9 @@
       "text": "8",
       "font": "h_scale",
       "color": "dim",
-      "align": "center"
+      "align": "center",
+      "pack": "scale",
+      "conn": 1
     },
     {
       "id": "fuel_e",
@@ -505,7 +539,9 @@
       "text": "0",
       "font": "h_gl",
       "color": "dim",
-      "align": "left"
+      "align": "left",
+      "pack": "fuel",
+      "conn": 1
     },
     {
       "id": "fuel_f",
@@ -519,7 +555,9 @@
       "text": "1",
       "font": "h_gl",
       "color": "dim",
-      "align": "left"
+      "align": "left",
+      "pack": "fuel",
+      "conn": 1
     },
     {
       "id": "fuel_icon",
@@ -531,7 +569,9 @@
       "w": 24,
       "h": 28,
       "icon": "fuel",
-      "color": "dim"
+      "color": "dim",
+      "pack": "fuel",
+      "conn": 1
     },
     {
       "id": "oil_hot",
@@ -545,7 +585,9 @@
       "text": "{{temp:150}}",
       "font": "h_gl",
       "color": "dim",
-      "align": "right"
+      "align": "right",
+      "pack": "oil",
+      "conn": 1
     },
     {
       "id": "oil_cold",
@@ -559,7 +601,9 @@
       "text": "{{temp:50}}",
       "font": "h_gl",
       "color": "dim",
-      "align": "right"
+      "align": "right",
+      "pack": "oil",
+      "conn": 1
     },
     {
       "id": "oil_icon",
@@ -571,7 +615,9 @@
       "w": 36,
       "h": 24,
       "icon": "oilcan",
-      "color": "dim"
+      "color": "dim",
+      "pack": "oil",
+      "conn": 1
     },
     {
       "id": "strip_cover_l",
@@ -704,7 +750,9 @@
       "fit": [
         "h_nps"
       ],
-      "ellipsis": true
+      "ellipsis": true,
+      "pack": "music",
+      "conn": 1
     },
     {
       "id": "np_artist",
@@ -720,7 +768,9 @@
       "color": "accent",
       "align": "center",
       "toggle": "!mapUp",
-      "ellipsis": true
+      "ellipsis": true,
+      "pack": "music",
+      "conn": 1
     }
   ]
 }

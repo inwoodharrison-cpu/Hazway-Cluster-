@@ -199,11 +199,14 @@ function tagWidget(target, shown, cost) {
     const groups = {};
     (shown || []).forEach((x) => { if (IMAGE[x.type] && x.own !== true) { const k = [x.class || 'content', x.z || 0, x.conn || 0].join('|'); groups[k] = (groups[k] || 0) + 1; } });
     const g = (Object.keys(groups).sort((a, b) => groups[b] - groups[a] || Number(b.split('|')[1]) - Number(a.split('|')[1]))[0] || 'content|0|0').split('|');
+    const host = (shown || []).find((x) => x.demoTag && x.pack);     // the layout says which sheet takes it
+    if (host) { g[0] = host.class || 'content'; g[1] = host.z || 0; g[2] = host.conn || 0; }
     const tag = (x, y) => {
         const t = { id: 'demo_tag', type: 'badge', tone: 'demo', text, font, spacing, x, y, w, h };
         if (g[0] !== 'content') t.class = g[0];
         if (Number(g[1])) t.z = Number(g[1]);
         if (Number(g[2])) t.conn = Number(g[2]);
+        if (host) t.pack = host.pack;
         return t;
     };
     const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -248,7 +251,7 @@ function tagWidget(target, shown, cost) {
 }
 const TAG_TRIES = 48;
 // the widget types drawn as pixels (hud.js IMAGE_TYPES): the tag shouldn't cover their text
-const IMAGE = { text: true, scale: true, stripe: true, badge: true, gridlabels: true, icon: true, swatchimg: true, atext: true };
+const IMAGE = { text: true, scale: true, stripe: true, badge: true, gridlabels: true, icon: true, swatchimg: true, atext: true, digits: true };
 
 class DemoShow {
     constructor(car, hooks, log) {
