@@ -137,9 +137,14 @@ HAZWAY_FONTS = CLUSTER_FONTS + [
     ('m9_set', 'Barlow-Medium.ttf', 30, ASCII),
     ('m9_lab', 'BarlowSemiCondensed-Medium.ttf', 28, ASCII + '°'),
     ('m9_small', 'BarlowSemiCondensed-Medium.ttf', 25, ASCII + '°'),
+    # the other drawn designs: a bigger figure (Neon, Curve), and Classic's lit panel
+    ('m9_big', 'Michroma-Regular.ttf', 100, DIGITS + 'PRNDSM-', 4),
+    ('m9_lcd', 'DSEG7Classic-Bold.ttf', 35, DIGITS + '-:'),
+    ('m9_lcdw', 'BarlowCondensed-Bold.ttf', 31, ASCII + '°'),
+    ('m9_lcdg', 'BarlowCondensed-Bold.ttf', 58, DIGITS + 'PRNDSM-'),
     ('m9_end', 'Michroma-Regular.ttf', 18, DIGITS + 'EF', 1),
 ]
-PROP = {'m9_gear', 'm9_speed', 'm9_pgear', 'm9_pspeed'}
+PROP = {'m9_big', 'm9_gear', 'm9_speed', 'm9_pgear', 'm9_pspeed'}
 TRACK = {'h_logo': 30, 'h_mode': 4}   # px added to every advance: the wordmark's and the drive mode's letter-spacing
 FONTS = {'idrive_hud_widgets': HUD_FONTS, 'cluster_themes': CLUSTER_FONTS, 'hazway_cluster': HAZWAY_FONTS}
 PAD = 2

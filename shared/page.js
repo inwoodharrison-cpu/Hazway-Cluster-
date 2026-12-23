@@ -141,6 +141,15 @@ class Page {
         return scr && scr.yielded ? 'Off · ' + scr.otherName + ' has the screen · pick one to take it back' : null;
     }
 
+    /** A theme's card tapped. The drawn designs (Hazway M, Neon, GT, Classic, Curve) are for every drive mode at once; any
+     *  other theme ends that, and is set for the drive mode the car is in as before. */
+    pickLook(v) {
+        const drawn = (n) => /^hazway_(m|neon|gt|classic|curve)$/.test(String(n));
+        if (drawn(v)) { this.chooseLayout('hudLayout', v); return; }
+        if (drawn(this.get('hudLayout'))) this.chooseLayout('hudLayout', v);
+        this.chooseLayout(this.lookKey(), v);
+    }
+
     /** the key a tap on a theme sets: the drive mode's own while it changes with the drive mode */
     lookKey() {
         const k = this.nowKey();
@@ -263,7 +272,7 @@ class Page {
             this.picture(cv, v, 'small', x + (gw - iw) / 2, yy + 8, iw, ih);
             cv.text(this.layoutName(v), x + 12, yy + gh - 10, 16, '#ffffff', { font: 'bold', literal: true });
             cv.text(this.tag(v), x + gw - 12, yy + gh - 10, 13, C.dim, { align: 'right', literal: true });
-            cv.target(x, yy, gw, gh, () => this.chooseLayout(this.lookKey(), v), 'look:' + v, 16);
+            cv.target(x, yy, gw, gh, () => this.pickLook(v), 'look:' + v, 16);
         });
     }
 
@@ -300,7 +309,7 @@ class Page {
                 cv.text(sel ? 'HUD is off' : 'Tap to turn the HUD off', x + 12, ty + 30, 14, sel ? C.blueHi : C.dim, { literal: true });
                 return;
             }
-            cv.target(x, y, cw, ih + 20, () => this.chooseLayout(this.lookKey(), v), 'look:' + v, 16);
+            cv.target(x, y, cw, ih + 20, () => this.pickLook(v), 'look:' + v, 16);
             let cx = x + 12;
             MODES.forEach((m) => {
                 const lit = this.get(m[0]) === v;

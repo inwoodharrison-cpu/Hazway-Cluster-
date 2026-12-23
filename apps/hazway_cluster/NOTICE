@@ -42,6 +42,10 @@ Besides its own code, the app ships with:
    Its brackets' shape follows the measurements in markwwd/BMW-Apps docs/DESIGN.md (https://github.com/markwwd/BMW-Apps),
    MIT License, Copyright (c) 2026 markwwd. The pictures and the shader are our own; no BMW artwork or font is used.
 
+4e. Hazway Neon, GT, Classic and Curve: our own shaders and pictures. The ideas for three layouts came from MIT-licensed
+   themes: supercrossed/artura-cluster (GT), markoni1408/mgu-e39-m5-cluster (Classic), alexarghir98/AAR (Curve). None of
+   their code, pictures or badges is included. Figures: Michroma, Barlow Condensed and DSEG7, as above.
+
 5. The pixel-diff text update in hud.js (changes(): only the rectangle that changed goes up the link) is
    adapted from PenguinDukeYDAuto/idrive7-EVAHUD (shared/eva_canvas.js): MIT, Copyright (c) 2026 DukeAPenguin.
    https://github.com/PenguinDukeYDAuto/idrive7-EVAHUD

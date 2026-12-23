@@ -117,8 +117,8 @@
  *             out exactly as text, but drawn by the GPU from the font's picture (an R8 asset sent once): a new value is
  *             one short message and is looked at every tick. For the speed and gear, which as text sent up to 280 KB of
  *             pixels a change through the shared upload budget. Falls back to text if the service refuses the asset.
- *   hzm       effect layer (shaders_m.js): Hazway M, the whole design over small pictures sent once (hud/art/hazway_m.json,
- *             made by tools/art/hazway_m.py). It follows the drive mode, the colour setting ("mColour", "mModes"), the night
+ *   hzm       effect layer (shaders_m.js): Hazway M, the whole design over small pictures sent once (hud/art/<design>.json,
+ *             made by tools/art). "design": neon | gt | classic | curve (none: M). It follows the drive mode, the colour setting ("mColour", "mModes"), the night
  *             ("mNight") and the map live: the display itself plays every change (_glide), nothing is built again.
  *             Refused pictures: the plain Hazway layout is shown instead. A text or digits with "when": "info" | "side" |
  *             "centre" | "plate" is empty while that part of the design is away (_mShows).
@@ -334,7 +334,7 @@ const TYRE_CORNERS = ['FL', 'FR', 'RL', 'RR'];
 // the HUD's place (the page's Position tab): settings that move / scale the layers already there, no rebuild
 const PLACE_KEYS = ['hudX', 'hudY', 'hudScale'];
 // settings that only change what a text shows (the next tick paints it), no rebuild
-const LIVE_KEYS = ['mColour', 'mModes', 'mNight', 'lyricsCluster', 'warnOil', 'warnCoolant', 'warnBoost', 'badge', 'badgeBMW', 'gFlipLat', 'gFlipLong', 'gRange', 'gTrail'];
+const LIVE_KEYS = ['mColour', 'nColour', 'gColour', 'cColour', 'vColour', 'mModes', 'mNight', 'lyricsCluster', 'warnOil', 'warnCoolant', 'warnBoost', 'badge', 'badgeBMW', 'gFlipLat', 'gFlipLong', 'gRange', 'gTrail'];
 // g (after cauliflowermossgrape's G-Force, MIT, idea only): a sample over G_BAD is a bad reading, not a corner;
 // the rest are averaged over G_AVG_MS so kerbs and potholes don't throw the dot about
 const G_BAD = 3;
@@ -412,9 +412,12 @@ function clockOf(sec) { const t = Math.max(0, Math.floor(sec)); return Math.floo
 const ROAD_DASH_M = 12;            // the Sport road: metres per dash and gap (shaders.js sdash u_road)
 const LOOK_DIR = '/tmp/hazway-cluster';
 const ART_BAND = 200 * 1024, ART_GAP_MS = 110;
-const ART_LAYOUTS = ['hazway_m'];
+const ART_LAYOUTS = ['hazway_m', 'hazway_neon', 'hazway_gt', 'hazway_classic', 'hazway_curve'];
+const ART_COLOUR = { hazway_m: 'mColour', hazway_neon: 'nColour', hazway_gt: 'gColour', hazway_classic: 'cColour', hazway_curve: 'vColour' };   // each one's colour setting
+const isArt = (n) => ART_LAYOUTS.indexOf(n) >= 0;
 // Hazway M: the outline's colours (setting "mColour"), and how long each glide takes (ms)
 const M_COLOURS = { white: [242, 245, 250], blue: [34, 116, 255], red: [255, 36, 30], yellow: [255, 204, 0], green: [14, 200, 106], orange: [255, 108, 12], purple: [146, 80, 255], ice: [90, 212, 255] };
+const M_VIVID = { white: [236, 242, 250], blue: [20, 110, 255], red: [255, 30, 36], yellow: [255, 214, 0], green: [24, 255, 72], orange: [255, 112, 0], purple: [168, 60, 255], ice: [50, 220, 255] };   // Neon's
 const M_INTRO_MS = 3500, M_FX_MS = 1000, M_COL_MS = 450, M_DIM_MS = 1200;
 const M_NIGHT = 0.42;              // Hazway M's brightness after dark
 const ART_SAFE = 'hazway';         // the layout shown in place of an art design whose picture the service refuses
@@ -1333,7 +1336,7 @@ class HudApp {
             if (ready && list.every((a) => a.px)) this._artSend(list);
         });
         // Hazway M's text images too, one each ART_GAP_MS behind the pictures
-        if (this.activeName !== 'hazway_m') return;
+        if (!isArt(this.activeName)) return;
         this.sheets.filter((x) => x.c === c).forEach((x, i) => {
             const l = c.layers.get(x.ref);
             if (!l || !l.image) return;
@@ -1379,11 +1382,11 @@ class HudApp {
 
     /** What Hazway M should look like now: colour, Sport Plus or not, brightness, the setup bars' levels. */
     _mWant() {
-        const m = this.driveMode, plus = m === 'sport' && this.driveVariant === 'plus', own = M_COLOURS[this.setting('mColour')] || M_COLOURS.blue;
-        const col = this.setting('mModes') === false || !m ? own : plus ? M_COLOURS.red : m === 'sport' ? own : M_COLOURS.white;
+        const m = this.driveMode, plus = m === 'sport' && this.driveVariant === 'plus', isM = this.activeName === 'hazway_m', modes = isM && this.setting('mModes') !== false, own = (this.activeName === 'hazway_neon' ? M_VIVID : M_COLOURS)[this.setting(ART_COLOUR[this.activeName] || 'mColour')] || M_COLOURS.blue;
+        const col = !modes || !m ? own : plus ? M_COLOURS.red : m === 'sport' ? own : M_COLOURS.white;
         const s = this._setup() || {}, lv = (k) => SETUP_LEVEL[s[k]] || 0;
         const night = this.setting('mNight') !== false && sun.isNight(Date.now(), ...this._sunPlace());
-        return { col, plus: plus && this.setting('mModes') !== false ? 1 : 0, dim: night ? M_NIGHT : 1, set: [lv('engine'), lv('gearbox'), lv('steering'), lv('chassis')] };
+        return { col, plus: plus && modes ? 1 : 0, dim: night ? M_NIGHT : 1, set: [lv('engine'), lv('gearbox'), lv('steering'), lv('chassis')] };
     }
 
     /** What shows, for Hazway Ambient's "Match My Cluster": the layout and, for Hazway M, its colour now. Written on a change. */
@@ -1407,6 +1410,12 @@ class HudApp {
         if (part === 'centre') return !n.map && now >= a.centre;
         if (part === 'plate') return !!n.map && now >= a.plate;
         return true;
+    }
+
+    /** A text's or digits' colour taken from the design's: "tint" 0..1 of it, "tintTo" that much of white mixed in. */
+    _mTint(w, k) {
+        const c = this.mCol || M_COLOURS.blue, white = Math.min(c[0], c[1], c[2]) > 200, m = k === undefined ? w.tintTo || 0 : k;
+        return c.map((v) => Math.round((v + (255 - v) * (white ? 0 : m)) * (w.tint || 1))).concat([255]);
     }
 
     /** Hazway M after dark: its texts as dark as the rest, by each layer's opacity (one short message a layer). */
@@ -1450,8 +1459,8 @@ class HudApp {
     }
     /** The layout the driver picked for now, before anything that makes us step aside. */
     _chosenName() {
-        // Hazway M changes with the drive mode by itself: picked, it stays for all of them
-        if (this.setting('hudLayout') === 'hazway_m' && this.ctx.settings.item('mColour')) return 'hazway_m';
+        // one of the drawn designs: picked, it stays for every drive mode (Hazway M changes with them by itself)
+        if (isArt(this.setting('hudLayout'))) return this.setting('hudLayout');
         if (this.setting('byMode') === true && this.drivePhev) {
             const v = this.setting(PHEV_KEY[this.drivePhev]);
             if (v && v !== 'same') return v;
@@ -1711,7 +1720,7 @@ class HudApp {
 
     /** Night colours now: Cluster Themes' "nightDim" on Auto, a theme of the layout's own, and the sun down. */
     _nightDim() {
-        if (this.activeName === 'hazway_m') return false;       // dims by itself (_mWant)
+        if (isArt(this.activeName)) return false;       // dims by itself (_mWant)
         if (!this.ctx.settings.item('nightDim') || this.setting('nightDim') !== 'auto' || !this.layoutTheme) return false;
         return sun.isNight(Date.now(), ...this._sunPlace());
     }
@@ -2229,7 +2238,7 @@ class HudApp {
         clearTimeout(this.modeT); this.modeT = null;
         if (this._vehKeep()) return;
         this.buildNo = (this.buildNo || 0) + 1;
-        if (this.activeName === 'hazway_m') this.mGone = Date.now();
+        if (isArt(this.activeName) && this.widgets.size) { this.mGone = Date.now(); this.mWas = this.activeName; }
         this.mAt = null;
         this._layerRefs().forEach((r) => r.c.drop(r.ref));
         this.placed = [];
@@ -2275,7 +2284,7 @@ class HudApp {
         if (this.hudHoliday) this.theme = hudHoliday.theme(this.theme, this.hudHoliday);
         this.nightOn = this._nightDim();
         if (this.nightOn) this.theme = dimTheme(this.theme, NIGHT_DIM);
-        if (name !== 'hazway_m') this._sayLook(null);
+        if (!isArt(name)) this._sayLook(null);
         this.log.info('layout "' + layout.name + '", theme ' + this.theme.name + (this.layoutTheme ? '' : ' (' + this.setting('hudTheme') + ')'));
         // full screen (Nov 14 2026): the layout's strip widgets (design/genlib.py full_screen) cover BMW's strip except a
         // window over its gear letter, and the theme's own strip row ("stripRow" l / r) shows the clock, range and outside
@@ -2347,14 +2356,14 @@ class HudApp {
         }
         let effects = 0, own = 0, sheets = 0, bytes = 0, px = 0;
         const no = this.buildNo = (this.buildNo || 0) + 1, sp0 = this._raw('speed');
-        const later = name === 'hazway_m' && !(isNum(sp0) && sp0 > 5) && !(this.mBorn && Date.now() - this.mGone < 5000);
+        const later = isArt(name) && !(this.mBorn && this.mWas === name && Date.now() - this.mGone < 5000);
         let waits = 0;
         plan.forEach((e) => {
             if (e.kind === 'sheet') {
                 sheets++; bytes += e.w * e.h * 4; px += e.w * e.h * 8;
                 const make = () => this._guard('sheet ' + e.members[0].id, () => this._createSheet(e));
-                // Hazway M's texts wait for its start-up anyway: their images one by one behind its pictures, no burst at the display
-                if (later && !e.members.some((w) => w.stripRow && w.type === 'fill')) setTimeout(() => { if (this.buildNo === no) make(); }, 800 + 110 * waits++); else make();
+                // a drawn design's texts one image at a time behind its pictures, no burst at the display (standing, they wait for its start-up anyway)
+                if (later && !e.members.some((w) => w.stripRow && w.type === 'fill')) setTimeout(() => { if (this.buildNo === no) make(); }, (isNum(sp0) && sp0 > 5 ? 250 : 800) + 110 * waits++); else make();
             }
             else {
                 if (IMAGE_TYPES[e.w.type]) { own++; px += e.w.w * e.w.h * 8; } else effects++;
@@ -2486,7 +2495,7 @@ class HudApp {
             c = this._clientAt(this._connOf(w));
             const base = { target: this.target, klass: w.class || 'content', z: w.z || 0, x: w.x, y: w.y, w: w.w, h: w.h };
             if (IMAGE_TYPES[w.type]) ref = c.image(Object.assign({ iw: w.w, ih: w.h }, w.type === 'nav' ? this._navImage(w) : null, base));
-            else ref = c.effect(Object.assign({ fs: w.type === 'swatch' ? calibration.SWATCH : shaders[w.type] }, base));
+            else ref = c.effect(Object.assign({ fs: w.type === 'swatch' ? calibration.SWATCH : shaders[w.design ? w.type + '_' + w.design : w.type] }, base));
             if (!ref) { this.log.warn('widget "' + w.id + '": layer refused'); return; }
             this.placed.push({ c, ref, x: w.x, y: w.y, w: w.w, h: w.h });
         }
@@ -2506,7 +2515,7 @@ class HudApp {
             c.uniform(ref, 'u_tex', [a.w, a.h]);
             c.uniform(ref, 'u_gh', [a.metrics.cellHeight]);
             c.uniform(ref, 'u_color', rgba(color(t, w.color || 'fg')));
-            c.uniform(ref, 'u_lo', rgba(w.shade || color(t, w.color || 'fg')));
+            c.uniform(ref, 'u_lo', rgba(Array.isArray(w.shade) ? w.shade : color(t, w.color || 'fg')));
             this._update(x, Date.now(), true);
         } else if (w.type === 'atext') {
             const a = this._atlas(w.font, x.ci);
@@ -2594,13 +2603,13 @@ class HudApp {
             c.uniform(ref, 'u_mono', col(w.mono, [0.11, 0.35, 0.7]));
         } else if (w.type === 'hzm') {
             let tex;
-            const fresh = !(this.arts && this.arts.has(x.ci + ':hazway_m'));
-            try { tex = this._artTex('hazway_m', x.ci); } catch (e) { this._artFail(e); return; }
+            const fresh = !(this.arts && this.arts.has(x.ci + ':' + this.activeName));
+            try { tex = this._artTex(this.activeName, x.ci); } catch (e) { this._artFail(e); return; }
             x.art = tex;
             tex.forEach((a) => c.bind(ref, a.name, a.ref));
             c.uniform(ref, 'u_size', [w.w, w.h]);
             // the start-up once the pictures are there; not again when only the layout was built anew (this.mBorn)
-            const now = Date.now(), sp = this._raw('speed'), again = this.mBorn && now - this.mGone < 5000, moving = isNum(sp) && sp > 5;
+            const now = Date.now(), sp = this._raw('speed'), again = this.mBorn && this.mWas === this.activeName && now - this.mGone < 5000, moving = isNum(sp) && sp > 5;
             const start = now + (fresh ? 450 : 50), st = this._mWant();
             x.g = {};
             x.st = { map: 0, plus: st.plus, want: st };
@@ -2609,7 +2618,10 @@ class HudApp {
             this.mNow = { map: 0, plus: st.plus };
             c.uniform(ref, 'u_col', st.col.map((v) => v / 255));
             c.uniform(ref, 'u_hole', this._hole(w));
-            this._uni(x, 'u_set', st.set);
+            if (!w.design) this._uni(x, 'u_set', st.set);
+            const np = hudData.json('art/' + this.activeName + '.json').np;
+            if (np) c.uniform(ref, 'u_np', np, { type: 'vec2' });
+            this.mCol = st.col;
             const full = again || moving;
             this._glide(x, 'u_fx', [0, st.plus, st.plus ? 0 : 1, full ? 1 : 0], 0);
             if (!full) setTimeout(() => this._guard('hazway m start', () => { if (this.widgets.get(w.id) === x) this._glide(x, 'u_fx', [x.st.map, x.st.plus, x.st.map || x.st.plus ? 0 : 1, 1], M_INTRO_MS, true); }), start - now);
@@ -3065,9 +3077,13 @@ class HudApp {
         if (w.type === 'digits') {
             // the big speed and gear: looked at every tick (50 ms), and a new value is one short message, no pixels
             const s = w.when && !this._mShows(w.when) ? '' : this._resolve(w.text);
+            if ((w.tint || w.shade === 'tint') && this.mCol !== x.tinted) {
+                x.tinted = this.mCol; x.hot = undefined;
+                if (!w.hot) { x.c.uniform(x.ref, 'u_color', rgba(w.tint ? this._mTint(w) : color(this.theme, 'fg'))); x.c.uniform(x.ref, 'u_lo', rgba(this._mTint(w, w.shade === 'tint' ? 0.15 : undefined))); }
+            }
             if (w.hot) {                     // the gear in red while the shift light says so
                 const hot = this._countIn() ? !!this.cue.now.shift : !!this._shift().now;
-                if (hot !== x.hot) { x.hot = hot; const col = rgba(color(this.theme, hot ? 'hot' : w.color || 'fg')); x.c.uniform(x.ref, 'u_color', col); x.c.uniform(x.ref, 'u_lo', hot || !w.shade ? col : rgba(w.shade)); }
+                if (hot !== x.hot) { x.hot = hot; const col = rgba(!hot && w.tint ? this._mTint(w) : color(this.theme, hot ? 'hot' : w.color || 'fg')); x.c.uniform(x.ref, 'u_color', col); x.c.uniform(x.ref, 'u_lo', hot || !w.shade ? col : rgba(w.shade === 'tint' ? this._mTint(w, 0.15) : w.shade)); }
             }
             if (!force && s === x.last) return;
             x.last = s; x.lastPaint = now;
@@ -3094,7 +3110,8 @@ class HudApp {
                 if (w.coldWhen && sp[w.coldWhen]) role = VERDICT.COLD;
                 if (w.hotWhen && sp[w.hotWhen]) role = 'hot';
             }
-            role = smartTemps.role(this, w, role);       // temperature bands (cold, warming, hot), outside ice
+            if (w.tint && role !== 'hot') role = this._mTint(w);
+            else role = smartTemps.role(this, w, role);       // temperature bands (cold, warming, hot), outside ice
             // over its warning limit: the value flashes in the shift red
             // ("warnFlash": false: not on a tile that turns red itself, the Dyno theme's)
             if (w.warnFlash !== false && this._warning(w) && Math.floor(now / WARN_FLASH_MS) % 2 === 0) role = 'hot';
@@ -3299,16 +3316,32 @@ class HudApp {
             const k = Math.min(1, (now - x.dimAt) / M_DIM_MS);
             x.dimNow = x.dimFrom + (x.dim - x.dimFrom) * k;
             this._uni(x, 'u_a', [q(num(rr, 0) / HZ_RPM, 2000), q(lit, 32), q(flash, 20), q(x.dimNow, 100)]);
-            const dial = x.dial || (x.dial = hudData.json('art/hazway_m.json').dial);
-            const at = (v) => { const f = v * (dial.length - 1), i = Math.min(dial.length - 2, Math.floor(f)); return [0, 1].map((a) => Math.round((dial[i][a] + (dial[i + 1][a] - dial[i][a]) * (f - i)) * 10) / 10); };
             const fuel = q(num(this._raw('fuel'), 0), 200), oil = q((num(this._raw('oil'), 50) - 50) / 100, 200);
-            this._uni(x, 'u_t', [fuel, oil]);
-            this._uni(x, 'u_ndl', at(fuel).concat(at(oil)));
-            this._uni(x, 'u_set', st.set);
+            if (!w.design) {
+                const dial = x.dial || (x.dial = hudData.json('art/hazway_m.json').dial);
+                const at = (v) => { const f = v * (dial.length - 1), i = Math.min(dial.length - 2, Math.floor(f)); return [0, 1].map((a) => Math.round((dial[i][a] + (dial[i + 1][a] - dial[i][a]) * (f - i)) * 10) / 10); };
+                this._uni(x, 'u_t', [fuel, oil]);
+                this._uni(x, 'u_ndl', at(fuel).concat(at(oil)));
+                this._uni(x, 'u_set', st.set);
+            } else {
+                const us = this.setting('units') === 'us', kmh = num(this._raw('speed'), 0);
+                // the needle glides between the car's speed readings as the revs do
+                const dt = x.spT ? Math.min(500, now - x.spT) : 0; x.spT = now;
+                x.spF = x.spF === undefined ? kmh : x.spF + (kmh - x.spF) * (1 - Math.exp(-dt / 120));
+                this._uni(x, 'u_b', [q((us ? x.spF * 0.621371 / 160 : x.spF / 320), 2000), fuel, oil, q((num(this._raw('coolant'), 50) - 50) / 80, 160)]);
+                if (w.design === 'gt') {
+                    const tq = Math.max(0, num(this._raw('torque'), 0));
+                    this._uni(x, 'u_c', [q(tq * num(rr, 0) / 9549 / 300, 100), q(tq / 600, 100), q(num(this._raw('boost'), 0) / 1.5, 60), us ? 0 : 1]);
+                } else if (w.design === 'curve') {
+                    x.road = ((x.road || 0) - kmh / 3.6 * dt / 1000 / 14 + 4) % 1;
+                    this._uni(x, 'u_c', [0, 0, this.setting('mapUp') === true ? 0 : q(x.road, 256), us ? 0 : 1]);
+                } else this._uni(x, 'u_c', [0, 0, 0, us ? 0 : 1]);
+            }
             const s = x.st;
             if (st.col.join() !== s.want.col.join()) this._glide(x, 'u_col', st.col.map((v) => v / 255), M_COL_MS, false, s.want.col.map((v) => v / 255));
             s.want = st;
             this._sayLook(st.col);
+            this.mCol = st.col;
             // the map: its window opens as the brackets run out to the sides, and closes only once they are back
             const map = this.setting('mapUp') === true ? 1 : 0;
             if (map !== s.map || st.plus !== s.plus) {

@@ -221,7 +221,7 @@ if (require.main === module) {
             let lay;
             try { lay = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (e) { console.log('X ' + app + '/' + f + ': ' + e.message); worst = 'crash'; return; }
             (lay.widgets || []).forEach((w) => {
-                const src = shaders[w.type];
+                const src = shaders[w.design ? w.type + '_' + w.design : w.type];
                 if (!src) return;
                 if (compiler && !(w.type in compiled)) {
                     const b = compile(src);

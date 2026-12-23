@@ -250,6 +250,9 @@ const THEMES = {
         greeting: 'FOURTH OF JULY',
     },
 };
+// the other drawn designs share Hazway M's plain figures (their colour is live, shaders_m.js)
+['neon', 'gt', 'classic', 'curve'].forEach((k) => { THEMES['hazway_' + k] = Object.assign({}, THEMES.hazway_m, { name: 'Hazway ' + (k === 'gt' ? 'GT' : k[0].toUpperCase() + k.slice(1)) }); });
+THEMES.hazway_classic.fg = [255, 240, 208, 255]; THEMES.hazway_classic.bg = [4, 4, 5, 255];
 // every theme: the shift-point red, used by "hot" (the gear and SHIFT at the shift point, the rev bar past it)
 Object.keys(THEMES).forEach((k) => { THEMES[k].hot = [255, 42, 42, 255]; });
 

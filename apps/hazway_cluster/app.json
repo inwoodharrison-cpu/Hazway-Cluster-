@@ -1,7 +1,7 @@
 {
   "id": "hazway_cluster",
   "title": "Hazway Cluster",
-  "description": "Hazway: three original instrument clusters with the Hazway logo, for iDrive 7 (MGU). Hazway and Hazway Track in black, white and Portimao Blue, and Hazway M: two rev brackets after the M view, in eight outline colours, that changes with the drive mode, runs its brackets out to the sides for a full-screen phone map, dims after dark and shares its colour with Hazway Ambient. Shift lights, now playing (Spotify and the rest) and a start-up sweep.",
+  "description": "Hazway: seven original instrument clusters with the Hazway logo, for iDrive 7 (MGU). Hazway and Hazway Track in black, white and Portimao Blue, and five drawn live by the display, each in eight colours: Hazway M (two rev brackets after the M view, changing with the drive mode), Neon (one tube of light round each side), GT (a big rev ring), Classic (round dials in polished rings) and Curve (two blades of light and a road at night). A phone map, shift lights, now playing, dimming after dark, a start-up sweep, and cabin lights that follow the colour (Hazway Ambient).",
   "version": "3.0.0",
   "vendor": "custom",
   "loggingId": "HZC1",
@@ -136,6 +136,22 @@
           "Hazway M"
         ],
         [
+          "hazway_neon",
+          "Hazway Neon"
+        ],
+        [
+          "hazway_gt",
+          "Hazway GT"
+        ],
+        [
+          "hazway_classic",
+          "Hazway Classic"
+        ],
+        [
+          "hazway_curve",
+          "Hazway Curve"
+        ],
+        [
           "grid",
           "Calibration grid"
         ]
@@ -168,6 +184,22 @@
         [
           "hazway_m",
           "Hazway M"
+        ],
+        [
+          "hazway_neon",
+          "Hazway Neon"
+        ],
+        [
+          "hazway_gt",
+          "Hazway GT"
+        ],
+        [
+          "hazway_classic",
+          "Hazway Classic"
+        ],
+        [
+          "hazway_curve",
+          "Hazway Curve"
         ]
       ]
     },
@@ -192,6 +224,22 @@
         [
           "hazway_m",
           "Hazway M"
+        ],
+        [
+          "hazway_neon",
+          "Hazway Neon"
+        ],
+        [
+          "hazway_gt",
+          "Hazway GT"
+        ],
+        [
+          "hazway_classic",
+          "Hazway Classic"
+        ],
+        [
+          "hazway_curve",
+          "Hazway Curve"
         ]
       ]
     },
@@ -216,6 +264,22 @@
         [
           "hazway_m",
           "Hazway M"
+        ],
+        [
+          "hazway_neon",
+          "Hazway Neon"
+        ],
+        [
+          "hazway_gt",
+          "Hazway GT"
+        ],
+        [
+          "hazway_classic",
+          "Hazway Classic"
+        ],
+        [
+          "hazway_curve",
+          "Hazway Curve"
         ]
       ]
     },
@@ -244,6 +308,22 @@
         [
           "hazway_m",
           "Hazway M"
+        ],
+        [
+          "hazway_neon",
+          "Hazway Neon"
+        ],
+        [
+          "hazway_gt",
+          "Hazway GT"
+        ],
+        [
+          "hazway_classic",
+          "Hazway Classic"
+        ],
+        [
+          "hazway_curve",
+          "Hazway Curve"
         ]
       ]
     },
@@ -272,6 +352,22 @@
         [
           "hazway_m",
           "Hazway M"
+        ],
+        [
+          "hazway_neon",
+          "Hazway Neon"
+        ],
+        [
+          "hazway_gt",
+          "Hazway GT"
+        ],
+        [
+          "hazway_classic",
+          "Hazway Classic"
+        ],
+        [
+          "hazway_curve",
+          "Hazway Curve"
         ]
       ]
     },
@@ -316,6 +412,166 @@
       ]
     },
     {
+      "key": "nColour",
+      "label": "Hazway Neon: colour",
+      "type": "choice",
+      "default": "green",
+      "options": [
+        [
+          "blue",
+          "Blue"
+        ],
+        [
+          "red",
+          "Red"
+        ],
+        [
+          "yellow",
+          "Yellow"
+        ],
+        [
+          "green",
+          "Green"
+        ],
+        [
+          "orange",
+          "Orange"
+        ],
+        [
+          "purple",
+          "Purple"
+        ],
+        [
+          "ice",
+          "Ice"
+        ],
+        [
+          "white",
+          "White"
+        ]
+      ]
+    },
+    {
+      "key": "gColour",
+      "label": "Hazway GT: colour",
+      "type": "choice",
+      "default": "red",
+      "options": [
+        [
+          "blue",
+          "Blue"
+        ],
+        [
+          "red",
+          "Red"
+        ],
+        [
+          "yellow",
+          "Yellow"
+        ],
+        [
+          "green",
+          "Green"
+        ],
+        [
+          "orange",
+          "Orange"
+        ],
+        [
+          "purple",
+          "Purple"
+        ],
+        [
+          "ice",
+          "Ice"
+        ],
+        [
+          "white",
+          "White"
+        ]
+      ]
+    },
+    {
+      "key": "cColour",
+      "label": "Hazway Classic: colour",
+      "type": "choice",
+      "default": "orange",
+      "options": [
+        [
+          "blue",
+          "Blue"
+        ],
+        [
+          "red",
+          "Red"
+        ],
+        [
+          "yellow",
+          "Yellow"
+        ],
+        [
+          "green",
+          "Green"
+        ],
+        [
+          "orange",
+          "Orange"
+        ],
+        [
+          "purple",
+          "Purple"
+        ],
+        [
+          "ice",
+          "Ice"
+        ],
+        [
+          "white",
+          "White"
+        ]
+      ]
+    },
+    {
+      "key": "vColour",
+      "label": "Hazway Curve: colour",
+      "type": "choice",
+      "default": "ice",
+      "options": [
+        [
+          "blue",
+          "Blue"
+        ],
+        [
+          "red",
+          "Red"
+        ],
+        [
+          "yellow",
+          "Yellow"
+        ],
+        [
+          "green",
+          "Green"
+        ],
+        [
+          "orange",
+          "Orange"
+        ],
+        [
+          "purple",
+          "Purple"
+        ],
+        [
+          "ice",
+          "Ice"
+        ],
+        [
+          "white",
+          "White"
+        ]
+      ]
+    },
+    {
       "key": "mModes",
       "label": "Hazway M: white in Comfort, red in Sport Plus",
       "type": "bool",
@@ -323,7 +579,7 @@
     },
     {
       "key": "mNight",
-      "label": "Hazway M: dimmer after dark",
+      "label": "Hazway M, Neon, GT, Classic, Curve: dimmer after dark",
       "type": "bool",
       "default": true
     },

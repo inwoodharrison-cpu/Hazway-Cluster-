@@ -36,7 +36,27 @@ Two rev brackets after BMW's M view, with the Hazway H in the middle. Pick it on
 - **After dark** it dims. **Cabin lights:** choose *Match My Cluster* in Hazway Ambient and they follow its colour.
 - Tyre pressures and temperatures, oil, fuel, now playing, clock, range, outside temperature.
 
-The brackets' shape follows the measurements published by [markwwd/BMW-Apps](https://github.com/markwwd/BMW-Apps) (MIT). No BMW artwork or font is used.
+### Neon, GT, Classic and Curve
+
+Drawn live by the display like Hazway M, each in the same eight colours (Settings), with a start-up sweep, shift lights, the phone map, dimming after dark and cabin lights that match. A tap on one picks it for every drive mode.
+
+<p align="center"><img src="docs/images/hazway-neon.png" width="900" alt="Hazway Neon"></p>
+
+**Neon** - one glowing outline round each side, everything in one colour, the map between them.
+
+<p align="center"><img src="docs/images/hazway-gt.png" width="900" alt="Hazway GT"></p>
+
+**GT** - a big rev ring over honeycomb mesh that turns amber, then red, towards the shift; power, torque, boost and temperatures beside it.
+
+<p align="center"><img src="docs/images/hazway-classic.png" width="900" alt="Hazway Classic"></p>
+
+**Classic** - round dials in polished rings over a lit panel, after BMW's of the nineties.
+
+<p align="center"><img src="docs/images/hazway-curve.png" width="900" alt="Hazway Curve"></p>
+
+**Curve** - two long blades of light at the edges and a road at night that moves with your speed.
+
+Ideas for the layouts came from other people's MIT-licensed cluster themes: supercrossed/artura-cluster (GT), markoni1408/mgu-e39-m5-cluster (Classic) and alexarghir98/AAR (Curve). They are drawn anew; none of their code or pictures is used. The brackets' shape follows the measurements published by [markwwd/BMW-Apps](https://github.com/markwwd/BMW-Apps) (MIT). No BMW artwork or font is used.
 
 ### Shift light
 
