@@ -13,7 +13,6 @@ const { Art } = require('./art');
 const { Page } = require('./page');
 const { Share } = require('./share');
 const net = require('./net');
-const { Tempo } = require('./tempo');
 
 const MEDIA_IF = 'de.bmw.infotainment.hmi.hmimediastate.HmiMediaState';
 
@@ -25,7 +24,6 @@ class App {
         this.media = new NowPlaying(ctx.log);
         this.lyrics = new Lyrics({ dataDir: ctx.dataDir, log: ctx.log, userAgent: ua });
         this.spotify = new Spotify({ dataDir: ctx.dataDir, log: ctx.log, userAgent: ua, clientId: (cfg.spotify || {}).clientId, pairPage: (cfg.spotify || {}).pairPage });
-        this.tempo = new Tempo({ dataDir: ctx.dataDir, log: ctx.log, userAgent: ua });
         this.art = new Art({ dataDir: ctx.dataDir, log: ctx.log, userAgent: ua });
         const extra = {};
         extra[MEDIA_IF] = {
@@ -82,9 +80,7 @@ class App {
             this._want();
             this._share();
             this._ahead();
-            const np = this.current();
-            if (np && np.duration) this.tempo.want(np);
-            if (this.online()) { this.lyrics.catchUp(); this.tempo.poll(np); }
+            if (this.online()) this.lyrics.catchUp();
             this.page.kick();
         } catch (e) { this.log.warn('poll: ' + (e.message || e)); }
         setTimeout(() => this._poll(), wait);

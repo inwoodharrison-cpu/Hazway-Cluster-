@@ -31,7 +31,7 @@ class Share {
         const p = this.last;
         const predicted = p ? p.pos + (p.playing ? (now - p.at) / 1000 : 0) : 0;
         const changed = !p || p.title !== rec.title || p.source !== rec.source || String(p.tint) !== String(rec.tint) || p.lines.length !== rec.lines.length || p.offset !== rec.offset
-            || p.playing !== rec.playing || Math.abs(predicted - rec.pos) > 0.6;
+            || p.playing !== rec.playing || Math.abs(predicted - rec.pos) > 0.15;
         if (changed) { this.last = rec; this._write(1, rec); }
         if (changed || now - this.lastTmp > 3000) { this.lastTmp = now; this._write(0, Object.assign({}, this.last, { written: now })); }
     }

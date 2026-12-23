@@ -24,10 +24,12 @@ const SCOPES = 'user-read-playback-state user-modify-playback-state user-read-cu
 const b64url = (b) => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const form = (o) => Object.keys(o).map((k) => k + '=' + encodeURIComponent(o[k])).join('&');
 
+const { Clock } = require('./clock');
 const STALE_MS = 25000;             // asked every 2.5 s (10 s while paused)
 
 class Spotify {
     constructor(o) {
+        this.clock = new Clock(); this.clockOf = null;
         this.o = o; this.log = o.log;
         this.file = path.join(o.dataDir || '.', 'spotify.json');
         this.t = {};
@@ -155,12 +157,20 @@ class Spotify {
             // the position was read about halfway through the round trip: counted from then, so the lyrics don't lag
             const at = Date.now() - Math.min(1500, (Date.now() - t0) / 2);
             this.player = j ? Object.assign(j, { at }) : null;
+            this._tick();
             if (this.why && this.status === 'linked') this.why = '';
         } catch (e) {
             if (e.offline) this.why = 'Not online';
             else this.why = String(e.message || e);
         }
         return this.player;
+    }
+    /** The answer's position into the steady clock (clock.js). */
+    _tick() {
+        const p = this.player, uri = p && p.item ? p.item.uri : null;
+        if (uri !== this.clockOf || !p || !p.is_playing) this.clock.reset();
+        this.clockOf = uri;
+        if (p && p.is_playing) this.clock.see(p.at, (p.progress_ms || 0) / 1000);
     }
     /** The track playing on Spotify, or null: { title, artist, album, duration, position, playing, art, uri, device } */
     now() {
@@ -169,7 +179,7 @@ class Spotify {
         if (!p || !p.item || Date.now() - p.at > STALE_MS) return null;
         const it = p.item, imgs = (it.album && it.album.images) || (it.images) || [];
         const art = imgs.slice().sort((a, b) => Math.abs((a.width || 300) - 300) - Math.abs((b.width || 300) - 300))[0];
-        const pos = (p.progress_ms || 0) / 1000 + (p.is_playing ? (Date.now() - p.at) / 1000 : 0);
+        const run = p.is_playing ? this.clock.at(Date.now()) : null, pos = run === null ? (p.progress_ms || 0) / 1000 : Math.max(0, run);
         return {
             title: it.name || '', artist: (it.artists || []).map((a) => a.name).join(', ') || (it.show && it.show.name) || '',
             album: it.album ? it.album.name : '', duration: (it.duration_ms || 0) / 1000, position: Math.min(pos, (it.duration_ms || 0) / 1000),
@@ -191,7 +201,7 @@ class Spotify {
                 throw new Error('Spotify Premium is needed to control playback');
             } else throw e;
         }
-        if (guess && this.player) guess(this.player);
+        if (guess && this.player) { guess(this.player); this.clock.reset(); this._tick(); }
         this._changed();
         setTimeout(() => this.poll().then(() => this._changed()), 700);
     }

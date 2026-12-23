@@ -44,7 +44,12 @@ function parseLrc(lrc) {
         }
         if (!stamps.length) return;
         const text = rest.replace(/<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>/g, '').trim();   // word stamps (enhanced LRC)
-        stamps.forEach((t) => out.push({ t: Math.max(0, t - offset), text }));
+        // enhanced LRC: a stamp before each word
+        const ws = [], rw = /<(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)>([^<]*)/g;
+        while (stamps.length === 1 && (m = rw.exec(rest))) ws.push({ t: Number(m[1]) * 60 + Number(m[2].replace(':', '.')) - offset, text: m[3] });
+        ws.forEach((w, i) => { w.d = ws[i + 1] ? Math.max(0.05, ws[i + 1].t - w.t) : 0.5; });
+        const words = ws.filter((w) => w.text.trim());
+        stamps.forEach((t) => out.push(words.length > 1 ? { t: Math.max(0, t - offset), text, words } : { t: Math.max(0, t - offset), text }));
     });
     out.sort((a, b) => a.t - b.t);
     return out;

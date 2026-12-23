@@ -96,11 +96,11 @@ A second app for the centre screen: what's playing with its **lyrics, timed to t
 
 <p align="center"><img src="docs/images/music-now.png" width="900" alt="Hazway Music: now playing with timed lyrics"></p>
 
-The whole page takes the colours of the cover, and the record comes out of its sleeve while the music plays. **The wave** along the foot moves in the song's tempo, looked up once (Deezer) and kept on the car. An app can't hear the music, so tap the wave once on the beat to line it up; without internet, four or more taps in time set the tempo too. Both are saved for that song. Without lyrics, the song fills the page:
+The whole page takes the colours of the cover, and the record comes out of its sleeve while the music plays.
 
 <p align="center"><img src="docs/images/music-title.png" width="900" alt="Hazway Music without lyrics: the song large beside its cover"></p>
 
-- **Now Playing:** the song, artist and album, a progress bar, and the lyrics: the line being sung large in white, the lines around it smaller, moving on with the song. Timing a little off? Nudge it with − / + (0.25 s steps), it's remembered.
+- **Now Playing:** the song, artist and album, a progress bar, and the lyrics. The line being sung stands large and **fills word by word as it is sung**, on a steady clock that doesn't jump, hurry or fall behind. Where a song's lyrics have a time for each word those are used; most only have one for each line, and the words between are spaced by their syllables at the song's own pace. It all runs by itself; *Lyrics timing* in Settings moves them if your car's sound is always a little early or late.
 - **Works without linking anything:** it follows whatever the car shows as playing (Spotify through CarPlay, the radio, Bluetooth, USB), finds the lyrics for it and shows the real album cover (looked up on Deezer) in place of the Hazway disc.
 - **With Spotify linked (Premium):** album art, the buttons play, pause and skip on your phone's Spotify (so through CarPlay), and the **Playlists** tab starts any of your playlists. Spotify's own position makes the lyric timing exact.
 - **Lyrics** come from [LRCLIB](https://lrclib.net), a free open lyrics database, and, when it has nothing timed, from NetEase Cloud Music's much bigger catalogue. Only the same song at the same length is used, so a live or radio version's timing never gets in. Songs you've played before are kept on the car and show without internet. The rare song neither has says so.

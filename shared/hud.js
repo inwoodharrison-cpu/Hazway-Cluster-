@@ -2961,8 +2961,9 @@ class HudApp {
             if (!isFinite(e) || !isFinite(t) || v.hasProgress === false) { m.total = 0; return; }
             // milliseconds or seconds: a track over ~3 hours in seconds is unlikely, so a big total is ms
             const k = t > 10800 ? 1000 : 1;
-            if (e / k !== m.elapsed) m.moved = Date.now();
-            m.elapsed = e / k; m.total = t / k; m.at = Date.now();
+            // the same position told again is not a new one: the clock runs on from when it changed
+            if (e / k !== m.elapsed || !m.at) { m.moved = Date.now(); m.at = m.moved; }
+            m.elapsed = e / k; m.total = t / k;
         }
     }
 

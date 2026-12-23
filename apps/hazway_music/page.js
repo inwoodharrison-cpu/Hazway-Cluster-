@@ -14,6 +14,7 @@ const qrcode = require('./qrcode');
 const { plain } = require('./nowplaying');
 const fonts = require('./kit/fonts');
 const mf = require('./musicfonts');
+const wordTimes = require('./words').timed;
 Object.keys(mf).forEach((k) => fonts.add(k, mf[k]));
 
 const W = 1600, H = 520;
@@ -23,7 +24,6 @@ const C = {
 };
 const TABS = [['now', 'Now Playing'], ['lists', 'Playlists'], ['spotify', 'Spotify']];
 const ART = { x: 40, y: 104, s: 360 };      // the cover
-const WAVE_N = 152;                         // bars in the wave
 const TX = 590, TW = 970;                   // the song and its lyrics, beside the record
 const LEAD = 0;             // s: lines show as they are sung (they were 0.15 s early: with CarPlay's own lag, ahead)
 
@@ -56,19 +56,6 @@ function wrap(cv, s, size, f, w, max) {
     return rows;
 }
 
-/** A song's own outline for the wave: loud and quiet passages worked out from its name (0.45 .. 1). */
-function outline(name, n) {
-    let h = 2166136261;
-    for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 16777619) >>> 0;
-    const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h = (h + 0x9e3779b9) >>> 0; return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
-    const slow = Array.from({ length: 14 }, rnd), out = [];
-    for (let i = 0; i < n; i++) {
-        const p = i / n * 13, k = Math.floor(p), t = p - k, s = slow[k] + (slow[Math.min(13, k + 1)] - slow[k]) * t * t * (3 - 2 * t);
-        out.push(0.45 + 0.55 * (0.5 * s + 0.5 * rnd()));
-    }
-    return out;
-}
-
 class Page {
     constructor(app) {
         this.app = app; this.ctx = app.ctx;
@@ -76,7 +63,7 @@ class Page {
         this.listPage = 0;
         this.scroll = { idx: -1, from: 0, at: 0 };
         this.toast = null;
-        this.dirty = true; this.lastDraw = 0; this.animUntil = 0; this.slowUntil = 0; this.waveUntil = 0; this.wakeAt = 0;
+        this.dirty = true; this.lastDraw = 0; this.animUntil = 0; this.slowUntil = 0; this.wakeAt = 0;
     }
     start() {
         this.loop = this.ctx.loop('MAIN', 15, () => this.render());
@@ -98,7 +85,6 @@ class Page {
         let gap;
         if (this.dirty || (this.wakeAt && now >= this.wakeAt)) gap = 0;
         else if (now < this.animUntil) gap = gpu ? 33 : 160;
-        else if (now < this.waveUntil) gap = gpu ? 40 : 400;
         else if (now < this.slowUntil) gap = gpu ? 90 : 400;
         else gap = gpu ? 333 : 1000;
         if (now - this.lastDraw < gap) return null;
@@ -182,7 +168,7 @@ class Page {
             cv.text(fit(cv, plain(np.artist), 25, 'mtext', TW - 190), TX, 175, 25, hi, font('mtext'));
             this.lyrics(cv, now, np);
         } else this.big(cv, np, hi, L);
-        this.progress(cv, np, hi, now, !sung);
+        this.progress(cv, np, hi);
         this.controls(cv, W - 40, 70, np);
     }
 
@@ -192,7 +178,7 @@ class Page {
         let size = [96, 84, 72].find((z) => cv.textWidth(t, z, font('mtitle')) <= TW), rows = [t];
         if (!size) { size = [66, 58, 50].find((z) => wrap(cv, t, z, 'mtitle', TW, 9).length <= 2) || 50; rows = wrap(cv, t, size, 'mtitle', TW, 2); }
         const lh = size * 1.04, h = rows.length * lh + 46 + (np.album ? 38 : 0);
-        let y = 250 - h / 2 + size * 0.78;
+        let y = 272 - h / 2 + size * 0.78;
         rows.forEach((r) => { cv.text(r, TX - size * 0.04, y, size, C.text, font('mtitle')); y += lh; });
         y += 34 + size * 0.22 - lh;
         y += 14;
@@ -201,7 +187,7 @@ class Page {
         const st = L.status, say = this.app.drivingLock() ? 'Lyrics are hidden while driving (Settings)'
             : np.noTitle ? '' : st === 'loading' ? 'Finding the lyrics' : st === 'offline' ? 'Lyrics are saved the next time the car is online'
                 : st === 'instrumental' ? 'Instrumental' : st === 'notfound' ? 'No lyrics found for this one' : st === 'error' ? 'Couldn\'t get the lyrics, trying again' : '';
-        if (say) cv.text(say, TX, 408, 20, '#ffffff70', font('mtext'));
+        if (say) cv.text(say, TX, 452, 20, '#ffffff70', font('mtext'));
     }
 
     /** The cover, or Hazway's own sleeve; its edge catches the light and it throws a shadow on the record. */
@@ -242,52 +228,15 @@ class Page {
         cv.circle(cx, cy, 5, '#08090b');
     }
 
-    /** The song's position as a steady clock: the car tells it about once a second, not to the beat. */
-    songClock(np, now) {
-        const c = this.clk, dt = c ? (now - c.now) / 1000 : 0;
-        let pos = c && np.playing ? c.pos + dt : np.position;
-        const err = np.position - pos;
-        if (!c || c.key !== np.title || Math.abs(err) > 1 || !np.playing) pos = np.position; else pos += err * Math.min(1, dt * 0.8);
-        this.clk = { key: np.title, now, pos };
-        return pos;
-    }
-
-    /**
-     * The wave along the foot of the page: the song's position, moving in its tempo (tempo.js). Each beat starts at the
-     * playhead and runs outwards. Its outline is the song's own, always the same for it. Taller beside the big title.
-     */
-    progress(cv, np, hi, now, tall) {
-        const y = 488;
+    /** The song's position along the foot of the page. */
+    progress(cv, np, hi) {
+        const y = 491, frac = np && np.duration ? Math.min(1, np.position / np.duration) : 0;
         if (!np || !np.duration) { cv.fillRect(40, y, W - 80, 3, '#ffffff22'); return; }
-        const f = font('mtext'), frac = Math.min(1, np.position / np.duration), x0 = 112, x1 = W - 122, xp = x0 + (x1 - x0) * frac;
-        cv.text(clock(np.position), 40, y + 8, 21, '#ffffffb8', f); cv.text('-' + clock(np.duration - np.position), W - 40, y + 8, 21, '#ffffffb8', font('mtext', { align: 'right' }));
-        const live = this.ctx.settings.get('wave') !== false && !this.light;
-        if (!live) {
-            cv.fillRect(x0, y - 1, x1 - x0, 3, '#ffffff2c'); cv.fillRect(x0, y - 2, (x1 - x0) * frac, 5, hi); cv.fillRect(xp - 1.5, y - 8, 3, 17, '#ffffff');
-            return;
-        }
-        const pos = this.songClock(np, now), T = this.app.tempo.of(np);
-        // it swells as the music starts and settles into a line when it stops
-        const want = np.playing ? 1 : 0, was = this.swell === undefined ? want : this.swell;
-        this.swell = Math.abs(want - was) < 0.01 ? want : was + (want - was) * 0.14;
-        if (np.playing || this.swell !== want) this.waveUntil = now + 200;
-        const beat = (pos - T.at) * T.bpm / 60;
-        if (this.shapeOf !== np.title + np.artist) { this.shapeOf = np.title + np.artist; this.shape = outline(this.shapeOf, WAVE_N); }
-        const step = (x1 - x0) / WAVE_N, up = this.tallK = this.tallK === undefined ? (tall ? 1 : 0) : this.tallK + ((tall ? 1 : 0) - this.tallK) * 0.14;
-        for (let i = 0; i < WAVE_N; i++) {
-            const x = x0 + (i + 0.5) * step, d = Math.abs(x - xp) / (x1 - x0), b = beat - d * 1.6;      // later further out
-            const ph = b - Math.floor(b), n = ((Math.floor(b) % 4) + 4) % 4;
-            // a beat: up at once, falling away; the first of the bar strongest, a lighter one between
-            const kick = Math.exp(-ph * 2.9) * (n === 0 ? 1 : n === 2 ? 0.92 : 0.82), off = ph > 0.5 ? Math.exp(-(ph - 0.5) * 7) * 0.32 : 0;
-            const flow = 0.16 + 0.12 * Math.sin(i * 0.33 - beat * Math.PI * 0.5) + 0.06 * Math.sin(i * 0.81 + beat * Math.PI);
-            const near = 1.1 - 0.4 * Math.min(1, d * 1.7);
-            const v = Math.min(1, (kick + off) * near + flow) * this.shape[i] * this.swell;
-            const room = Math.max(0, Math.min(1, (x - 560) / 160)) * up;                               // clear of the cover
-            const hUp = 1.5 + v * (20 + 52 * room), hDn = 1.5 + v * 20;
-            cv.fillRect(x - 2, y - hUp, 4, hUp + hDn, x <= xp ? [hi[0], hi[1], hi[2], 255] : [255, 255, 255, 54 + Math.round(70 * v)]);
-        }
-        cv.fillRect(xp - 1.5, y - 21, 3, 42, '#ffffff');
-        if (np.playing && !np.noTitle) cv.target(x0, 466, x1 - x0, 46, () => { const t = Date.now(); this.say(this.app.tempo.tap(np, this.clk ? this.clk.pos + (t - this.clk.now) / 1000 : np.position, t), 2200); this.kick(); }, 'wave', 8);
+        const f = font('mtext'), a = clock(np.position), b = '-' + clock(np.duration - np.position), x0 = 112, x1 = W - 122;
+        cv.text(a, 40, y + 8, 21, '#ffffffb8', f); cv.text(b, W - 40, y + 8, 21, '#ffffffb8', font('mtext', { align: 'right' }));
+        cv.fillRect(x0, y, x1 - x0, 3, '#ffffff2c');
+        cv.fillRect(x0, y - 1, (x1 - x0) * frac, 5, hi);
+        cv.fillRect(x0 + (x1 - x0) * frac - 1.5, y - 7, 3, 17, '#ffffff');
     }
 
     /** Play, pause and skip, through Spotify: only when it is linked and online (the car's own buttons always work). */
@@ -322,13 +271,17 @@ class Page {
         const L = this.app.lyrics.state, set = (k) => this.ctx.settings.get(k), timed = L.status === 'synced';
         const src = L.source || 'LRCLIB';
         if (!timed) return this.plainLyrics(cv, now, np, L.plain.filter((x) => x.trim()), src);
-        const lines = L.lines, t = (np.position || 0) + (Number(set('lyricsOffset')) || 0);
+        // every line with its words' times: the lyrics' own where they have them, else worked out (words.js)
+        if (this.wordsOf !== L) { this.wordsOf = L; this.wordLines = wordTimes(L.lines); }
+        const lines = this.wordLines, off = Number(set('lyricsOffset')) || 0, t = (np.position || 0) + off;
         let cur = -1;
         this.lyrT = t;
         for (let i = 0; i < lines.length; i++) { if (lines[i].t <= t + LEAD) cur = i; else break; }
         // the next line on time: drawn then, not at the next idle frame
         if (np.playing && lines[cur + 1]) this.wake(now + Math.max(0, (lines[cur + 1].t - LEAD - t) * 1000) + 5);
-        if (np.playing && L.words && lines[cur] && lines[cur].words) this.animUntil = now + 150;      // words lighting up
+        // the words fill as they are sung: drawn all along the line, and left alone once it is done
+        const sing = cur >= 0 ? lines[cur].words : null, end = sing && sing.length ? sing[sing.length - 1] : null;
+        if (np.playing && end && t < end.t + end.d + 0.1) this.animUntil = now + 150;
         const large = set('lyricsSize') === 'large', big = large ? 56 : 48, small = large ? 36 : 32;
         // each line takes the rows it needs; the page moves so that the one being sung stands at the same height
         const size = (i) => (i === cur ? big : small), f = font('mtitle');
@@ -345,7 +298,7 @@ class Page {
         cv.clip(TX - 12, top, TW + 40, foot - top);
         const line = (i, y, rows) => {
             const isCur = i === cur, sz = size(i);
-            if (isCur && L.words && lines[i].words && lines[i].words.length) { this.wordLine(cv, lines[i].words, y, sz); return; }
+            if (isCur && lines[i].words && lines[i].words.length) { this.wordLine(cv, lines[i].words, y, sz, [TX - 12, top, TW + 40, foot - top]); return; }
             rows.forEach((r, j) => {
                 const ry = y + j * sz * 1.12, al = isCur ? 1 - 0.45 * e : 0.5 * at(ry);
                 if (al > 0.02) cv.text(r, TX, ry, sz, [255, 255, 255, Math.round(255 * al)], f);
@@ -357,15 +310,8 @@ class Page {
         // the line just sung, on its way out
         if (cur > 0 && e > 0.02 && this.scroll.from) { const r = fit(cv, plain(lines[cur - 1].text), small, 'mtitle', TW - 10); const py = base - 54 + shift; if (r) cv.text(r, TX, py, small, [255, 255, 255, Math.round(150 * e * e)], f); }
         cv.noclip();
-        // the timing, and where the lyrics are from
-        const off = Number(set('lyricsOffset')) || 0, xr = W - 40, bw = 48;
-        [['-', -0.25, xr - 170], ['+', 0.25, xr - bw]].forEach(([c, dv, x]) => {
-            cv.roundRect(x, 110, bw, 38, 19, '#ffffff1e');
-            cv.fillRect(x + bw / 2 - 8, 127.5, 16, 3, '#ffffff'); if (c === '+') cv.fillRect(x + bw / 2 - 1.5, 121, 3, 16, '#ffffff');
-            cv.target(x - 8, 102, bw + 16, 54, () => this.ctx.settings.set('lyricsOffset', Math.max(-3, Math.min(3, Math.round((off + dv) * 4) / 4))), 'off:' + c, 19);
-        });
-        cv.text((off > 0 ? '+' : '') + off.toFixed(2).replace(/0$/, '') + ' s', xr - 85, 136, 20, '#ffffffc0', font('mtext', { align: 'center' }));
-        cv.text(src, xr, 175, 16, '#ffffff66', font('mtext', { align: 'right' }));
+        // where they are from (their timing: Settings)
+        cv.text(src, W - 40, 175, 16, '#ffffff66', font('mtext', { align: 'right' }));
     }
 
     /** Not timed: the lyrics as a page that moves on with the song, every line the same (no guessed "now" line). */
@@ -378,28 +324,43 @@ class Page {
     }
 
     /**
-     * The line being sung, word by word: words sung so far white, the one being sung filling in, the rest dim. Up to
-     * two rows, the first on y.
+     * The line being sung, filling with white from left to right exactly as far as it has been sung, through each word.
+     * Up to two rows, the first on y (smaller letters where it needs more). box: the lyrics' own clip.
      */
-    wordLine(cv, words, y, size) {
+    wordLine(cv, words, y, size0, box) {
         const f = font('mtitle'), t = this.lyrT || 0, maxW = TW - 10;
-        const ws = words.map((w) => ({ w, s: plain(w.text) })).filter((x) => x.s);
-        const rows = [[]];
-        let rowW = 0;
-        const space = cv.textWidth(' ', size, f);
-        ws.forEach((x) => {
-            x.width = cv.textWidth(x.s, size, f);
-            const add = (rows[rows.length - 1].length ? space : 0) + x.width;
-            if (rows[rows.length - 1].length && rowW + add > maxW && rows.length < 2) { rows.push([]); rowW = 0; }
-            rows[rows.length - 1].push(x);
-            rowW += (rows[rows.length - 1].length > 1 ? space : 0) + x.width;
-        });
+        const ws = words.map((w) => ({ w, s: plain(w.text) })).filter((x) => x.s), n = ws.length;
+        // some lyrics time parts of a word: no space between those
+        const spaced = ws.some((x, i) => i < n - 1 && /\s$/.test(x.w.text)) || ws.some((x, i) => i && /^\s/.test(x.w.text));
+        const gap = (i) => !spaced || /\s$/.test(ws[i - 1].w.text) || /^\s/.test(ws[i].w.text);
+        let size = size0, rows, space;
+        for (;;) {
+            space = cv.textWidth(' ', size, f); rows = [[]];
+            let x = 0;
+            ws.forEach((it, i) => {
+                it.width = cv.textWidth(it.s, size, f);
+                const sp = rows[rows.length - 1].length && gap(i) ? space : 0;
+                // a new row only between words
+                let need = it.width;
+                for (let j = i + 1; j < n && !gap(j); j++) need += cv.textWidth(ws[j].s, size, f);
+                if (sp && x + sp + need > maxW) { rows.push([]); x = 0; } else x += sp;
+                it.x = TX + x; x += it.width; rows[rows.length - 1].push(it);
+            });
+            if (rows.length <= 2 || size <= 28) break;
+            size -= 4;
+        }
         rows.forEach((row, j) => {
-            let x = TX;
+            const ry = y + j * size * 1.12;
             row.forEach((it) => {
                 const k = it.w.d > 0 ? Math.max(0, Math.min(1, (t - it.w.t) / it.w.d)) : (t >= it.w.t ? 1 : 0);
-                cv.text(it.s, x, y + j * size * 1.12, size, [255, 255, 255, Math.round((0.42 + 0.58 * k) * 255)], f);
-                x += it.width + space;
+                if (k < 1) cv.text(it.s, it.x, ry, size, '#ffffff66', f);
+                if (k >= 1) cv.text(it.s, it.x, ry, size, '#ffffff', f);
+                else if (k > 0) {
+                    const y0 = Math.max(box[1], ry - size), y1 = Math.min(box[1] + box[3], ry + size * 0.4);
+                    cv.clip(it.x - 2, y0, it.width * k + 2, Math.max(1, y1 - y0));
+                    cv.text(it.s, it.x, ry, size, '#ffffff', f);
+                    cv.clip(box[0], box[1], box[2], box[3]);
+                }
             });
         });
     }
