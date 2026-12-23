@@ -5,7 +5,7 @@
     music    a record, and the H as a pair of notes
     arcade   the H on a game pad
 
-    python3 tools/make_icon.py cluster|ambient|music|arcade out.png [size]
+    python3 tools/make_icon.py cluster|ambient|music|arcade|haztube out.png [size]
 """
 import colorsys, math, sys
 import numpy as np
@@ -144,6 +144,21 @@ def arcade():
     return img
 
 
+def haztube():
+    """The H on a screen, a play triangle where its crossbar would be."""
+    img = ground((226, 40, 48), (112, 8, 26))
+    m = Image.new('L', (S, S)); ImageDraw.Draw(m).rounded_rectangle([S * 0.09, S * 0.17, S * 0.91, S * 0.77], radius=int(S * 0.055), fill=255)
+    sh = Image.new('L', (S, S)); sh.paste(m.point(lambda v: v * 0.6), (0, 30)); img.paste((30, 0, 6), (0, 0), sh.filter(ImageFilter.GaussianBlur(30)))
+    img.paste(ground((30, 34, 46), (10, 12, 18)), (0, 0), m); d = ImageDraw.Draw(img)
+    d.rounded_rectangle([S * 0.36, S * 0.83, S * 0.64, S * 0.865], radius=18, fill=(255, 214, 214))
+    cx, cy, H = S * 0.5, S * 0.47, S * 0.215
+    sk, sw, gx = 0.2, H * 0.17, H * 0.74
+    for o in (-gx, gx): d.polygon([(cx + o - sw + H * sk, cy - H), (cx + o + sw + H * sk, cy - H), (cx + o + sw - H * sk, cy + H), (cx + o - sw - H * sk, cy + H)], fill=WHITE)
+    t = H * 0.42
+    d.polygon([(cx - t * 0.72, cy - t), (cx + t * 1.0, cy), (cx - t * 0.72, cy + t)], fill=(74, 150, 255))
+    return img
+
+
 if __name__ == '__main__':
     n = int(sys.argv[3]) if len(sys.argv) > 3 else 140
-    {'cluster': cluster, 'ambient': ambient, 'music': music, 'arcade': arcade}[sys.argv[1]]().resize((n, n), Image.LANCZOS).save(sys.argv[2])
+    {'cluster': cluster, 'ambient': ambient, 'music': music, 'arcade': arcade, 'haztube': haztube}[sys.argv[1]]().resize((n, n), Image.LANCZOS).save(sys.argv[2])

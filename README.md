@@ -154,6 +154,12 @@ Three games for when you're **parked**, on the iDrive knob or the touchscreen. B
 
 Push the knob left to pause. **It never plays while the car moves**, and there is no setting to change that. It needs the Store's Renderer. Pictures by [Kenney](https://kenney.nl) (CC0).
 
+## HazTube
+
+<img src="haztube/apps/jap_ridetube/icon.png" width="72" align="left" alt="HazTube icon">
+
+YouTube in the car: search, your subscriptions and playlists, and downloads that play without internet. It is **[RideTube](https://github.com/JustAnotherPU/ridetube) by JustAnotherPU** (GPL-3.0) under another name. In the Store, add his source `JustAnotherPU/ridetube` (**Releases**) as well: the player comes from there. If RideTube is already installed, remove that app first. More in [haztube/](haztube/README.md).
+
 ## Install on the car
 
 1. Put this folder's contents on the `main` branch of a GitHub repository of your own. `mgu-repo.json`, `apps/`, `shared/`, `kit/` and `tools/` must be at the top of the repository, not inside another folder.
