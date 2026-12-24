@@ -111,6 +111,7 @@ CLUSTER_FONTS = [
 ]
 # Hazway Cluster: Outfit (SIL OFL), clean and even. h_logo and h_mode get letter-spacing after baking (TRACK below).
 HAZWAY_FONTS = CLUSTER_FONTS + [
+    ('m9_badge', 'Michroma-Regular.ttf', 27, 'M340i'),   # the small model badge, in the dash's own figures
     ('h_scale', 'Outfit[wght].ttf', 28, DIGITS + '-', 0, 'Regular'),
     ('h_speed', 'Outfit[wght].ttf', 92, DIGITS + '-', 0, 'Regular'),
     ('h_gear', 'Outfit[wght].ttf', 88, DIGITS + 'PRNDSM-', 0, 'Regular'),

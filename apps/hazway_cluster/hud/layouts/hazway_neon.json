@@ -294,6 +294,38 @@
    "align": "left",
    "when": "info",
    "stripRow": "r"
+  },
+  {
+   "id": "badge",
+   "type": "text",
+   "class": "content",
+   "z": 5,
+   "x": 870,
+   "y": 281,
+   "w": 180,
+   "h": 25,
+   "text": "M340i",
+   "font": "m9_badge",
+   "color": "fg",
+   "align": "center",
+   "pack": "mid",
+   "when": "centre"
+  },
+  {
+   "id": "p_badge",
+   "type": "text",
+   "class": "content",
+   "z": 5,
+   "x": 870,
+   "y": 45,
+   "w": 180,
+   "h": 25,
+   "text": "M340i",
+   "font": "m9_badge",
+   "color": "fg",
+   "align": "center",
+   "pack": "plate",
+   "when": "plate"
   }
  ]
 }

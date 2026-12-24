@@ -2,7 +2,7 @@
     python3 tools/art/hazway_more_layouts.py      (after tools/bake_fonts.py hazway_cluster)"""
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from hazway_m_layout import T, D, HUD, meta
+from hazway_m_layout import T, D, HUD, meta, badge
 SOFT = [176, 184, 198, 255]
 def art(name, h=660): return {'id': 'art', 'type': 'hzm', 'design': name, 'class': 'content', 'z': 1, 'x': 0, 'y': 0, 'w': 1920, 'h': h, 'hole': [230, 0, 1460, 646], 'holeWhen': 'mapUp', 'holeInset': 0}
 def right(d, x): d['align'] = 'right'; d['x'] = x - d['w']; return d
@@ -13,6 +13,7 @@ def foot(mode=True):
     return W
 def song(x, w, y1, y2, al='center', when='centre', **k): return [T('np_title', x, y1, w, '{{mediaTitle}}', 'm9_lab', 'fg', al, 'music', 1, ellipsis=True, when=when, **k), T('np_artist', x, y2, w, '{{mediaLine}}', 'm9_small', 'dim', al, 'music', 1, ellipsis=True, when=when, **k)]
 def save(n, title, about, W):
+    W = W + badge(*{'neon': (960, 300, 960, 64), 'gt': (960, 624, 352, 560), 'classic': (652, 428, 268, 426), 'curve': (960, 160, 960, 76)}[n])
     json.dump({'schemaVersion': 2, 'name': 'Hazway ' + title, 'theme': 'hazway_' + n, 'mapLive': True, '_about': about + ' Made by tools/art/hazway_more_layouts.py.', 'widgets': W}, open(os.path.join(HUD, 'layouts', 'hazway_%s.json' % n), 'w'), indent=1, ensure_ascii=False); print(n, len(W))
 DIM = dict(tint=.72, tintTo=.25)
 save('neon', 'Neon', 'One glowing outline round each side, everything in one colour.', [art('neon'),

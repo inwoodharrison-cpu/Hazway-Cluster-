@@ -11,6 +11,9 @@ def T(id, x, base, w, text, font, color='fg', align='left', pack='a', conn=0, **
     m = meta(font); d = {'id': id, 'type': 'text', 'class': 'content', 'z': 5, 'x': x, 'y': base - m['baseline'], 'w': w, 'h': m['cellHeight'], 'text': text, 'font': font, 'color': color, 'align': align, 'pack': pack}
     if conn: d['conn'] = conn
     d.update(k); return d
+def badge(cx, cy, px, py):
+    """'M340i' over its stripe (drawn by the shader): its middle, and where it is with the map up"""
+    return [T('badge', cx - 90, cy + 4, 180, 'M340i', 'm9_badge', 'fg', 'center', 'mid', when='centre'), T('p_badge', px - 90, py + 4, 180, 'M340i', 'm9_badge', 'fg', 'center', 'plate', when='plate')]
 def D(id, cx, cy, w, text, font, conn=0, **k):
     """cy: the middle of its digits"""
     m = meta(font); g = m['glyphs']['4']; h = m['cellHeight']; d = {'id': id, 'type': 'digits', 'class': 'content', 'z': 6, 'x': round(cx - w / 2), 'y': round(cy - h / 2), 'w': w, 'h': h, 'text': text, 'font': font, 'color': 'fg', 'align': 'center', 'shade': [176, 184, 198, 255]}
@@ -31,6 +34,7 @@ for i, (n, k) in enumerate((('Engine', 'engine'), ('Gearbox', 'gearbox'), ('Stee
 W += [T('rpm_l', 1356, 634, 120, 'x1000 rpm', 'm9_small', 'dim', 'left', 'rpm', 2, when='side'),
       T('f_e', 206, 650, 30, 'E', 'm9_end', 'fg', 'left', 'fuel', 2, when='info'), T('f_f', 108, 432, 30, 'F', 'm9_end', 'fg', 'left', 'fuel', 2, when='info'), T('f_l', 44, 640, 70, 'Fuel', 'm9_small', 'dim', 'left', 'fuel', 2, when='info'),
       T('o_l', 1664, 650, 50, '50', 'm9_end', 'fg', 'right', 'oil', 2, when='info'), T('o_h', 1754, 432, 60, '150', 'm9_end', 'fg', 'right', 'oil', 2, when='info'), T('o_n', 1796, 640, 80, 'Oil °C', 'm9_small', 'dim', 'right', 'oil', 2, when='info')]
+W += badge(960, 124, 960, 62)
 W += [{'id': 'strip_cover_l', 'type': 'fill', 'class': 'content', 'z': 0, 'x': 0, 'y': 660, 'w': 1380, 'h': 60, 'color': 'bg', 'stripRow': 'l'}, {'id': 'strip_cover_r', 'type': 'fill', 'class': 'content', 'z': 0, 'x': 1460, 'y': 660, 'w': 460, 'h': 60, 'color': 'bg', 'stripRow': 'r'}]
 for id, x, w, t, f, c, al, r in (('range', 200, 130, '{{range}} {{u:distLc}}', 'm9_foot', 'fg', 'right', 'l'), ('time', 352, 96, '{{time}}', 'm9_foot', 'fg', 'left', 'l'), ('mode', 840, 240, '{{modeName}}', 'm9_foot', 'fg', 'center', 'l'), ('out', 1490, 150, '{{ambient}} {{u:temp}}', 'm9_foot', 'fg', 'left', 'r')):
     d = T('strip_' + id, x, 701, w, t, f, c, al, when='info'); d.pop('pack'); d['stripRow'] = r; d['z'] = 3; W.append(d)
