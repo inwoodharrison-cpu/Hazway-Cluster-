@@ -19,6 +19,40 @@ const BRIGHT = `vec3 bright(vec3 c) {
     return c * mix(1.0, (1.0 - pow(1.0 - m, 2.7)) / m, smoothstep(0.02, 0.16, m));
 }
 `;
+// The M340i badge: our own angled lettering (no BMW or M artwork) over one tapered stripe in the theme's colour.
+// L is the letter height in px, e the point from the badge's middle.
+const EMBLEM = `float sg(vec2 p, float ax, float ay, float bx, float by) {
+    vec2 a = vec2(ax, ay), d = vec2(bx, by) - a;
+    return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0));
+}
+void emblem(vec2 e, float L, vec3 O, float al, inout vec3 B, inout float a) {
+    if (abs(e.x) > 3.2 * L || abs(e.y) > 1.4 * L) return;
+    vec2 q = e / L;
+    vec2 t = vec2(q.x + q.y * 0.24 + 2.22, q.y);
+    float d = 9.0;
+    d = min(d, sg(t, 0.00, 0.50, 0.00, -0.50)); d = min(d, sg(t, 0.00, -0.50, 0.475, 0.08));
+    d = min(d, sg(t, 0.475, 0.08, 0.95, -0.50)); d = min(d, sg(t, 0.95, -0.50, 0.95, 0.50));
+    d = min(d, sg(t, 1.35, -0.50, 1.80, -0.50)); d = min(d, sg(t, 1.80, -0.50, 1.95, -0.35));
+    d = min(d, sg(t, 1.95, -0.35, 1.95, -0.13)); d = min(d, sg(t, 1.95, -0.13, 1.80, 0.00));
+    d = min(d, sg(t, 1.80, 0.00, 1.50, 0.00)); d = min(d, sg(t, 1.80, 0.00, 1.95, 0.13));
+    d = min(d, sg(t, 1.95, 0.13, 1.95, 0.35)); d = min(d, sg(t, 1.95, 0.35, 1.80, 0.50));
+    d = min(d, sg(t, 1.80, 0.50, 1.35, 0.50));
+    d = min(d, sg(t, 2.86, 0.50, 2.86, -0.50)); d = min(d, sg(t, 2.86, -0.50, 2.32, 0.20));
+    d = min(d, sg(t, 2.32, 0.20, 3.05, 0.20));
+    d = min(d, sg(t, 3.52, -0.50, 3.87, -0.50)); d = min(d, sg(t, 3.87, -0.50, 4.03, -0.33));
+    d = min(d, sg(t, 4.03, -0.33, 4.03, 0.33)); d = min(d, sg(t, 4.03, 0.33, 3.87, 0.50));
+    d = min(d, sg(t, 3.87, 0.50, 3.52, 0.50)); d = min(d, sg(t, 3.52, 0.50, 3.36, 0.33));
+    d = min(d, sg(t, 3.36, 0.33, 3.36, -0.33)); d = min(d, sg(t, 3.36, -0.33, 3.52, -0.50));
+    d = min(d, sg(t, 4.42, -0.14, 4.42, 0.50)); d = min(d, sg(t, 4.42, -0.46, 4.42, -0.45));
+    float ink = sat((0.095 - d) * L + 0.5);
+    B = mix(B, mix(vec3(1.0), vec3(0.72, 0.76, 0.84), sat(q.y + 0.5)), ink * al); a = max(a, ink * al);
+    float sx = q.x + q.y * 0.9, run = sat((sx + 2.6) / 5.2), off = abs(q.y - 0.86);
+    float ends = sat((sx + 2.6) * L + 0.5) * sat((2.6 - sx) * L + 0.5);
+    float bar = sat((0.015 + 0.115 * run - off) * L + 0.5) * ends;
+    float halo = exp(-off * off / 0.035) * run * ends * 0.45;
+    B = mix(B, O, bar * al) + O * halo * al * (1.0 - bar); a = max(a, max(bar, halo) * al);
+}
+`;
 const HZM = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -38,6 +72,7 @@ uniform vec4 u_set;
 uniform vec4 u_hole;
 float sat(float x) { return clamp(x, 0.0, 1.0); }
 ${BRIGHT}
+${EMBLEM}
 float line(float d, float h) { return clamp(h - abs(d) + 0.5, 0.0, 1.0); }
 float seg(vec2 p, vec2 a, vec2 b, out float h) { vec2 v = b - a; h = sat(dot(p - a, v) / dot(v, v)); return length(p - a - v * h); }
 void main() {
@@ -149,14 +184,9 @@ void main() {
         B = mix(B, mix(vec3(0.13, 0.095, 0.08), c, on), in_); a = max(a, in_);
         float lx = x < 606.0 ? 606.0 - x : max(0.0, x - 606.0 - 276.0 * max(lt, fl)); B += c * step(0.06, max(lt, fl)) * 0.30 * exp(-(abs(yy) + lx) / 13.0) * smoothstep(100.0, 70.0, y) * smoothstep(0.5, 1.2, t) * (1.0 - in_);
     }
-    // the H
-    vec2 e = p - mix(vec2(960.0, 136.0), vec2(960.0, 64.0), mp); float H = mix(46.0, 29.0, mp);
-    if (abs(e.x) < H && abs(e.y) < H + 2.0 && t > 0.0) {
-        float sx = e.x + e.y * 0.2, z = abs(e.y) - H, ha = smoothstep(0.05, 0.7, t);
-        float bar = sat(H * 0.15 - abs(e.y + e.x * 0.166) + 0.5) * sat(H * 0.29 - abs(sx) + 0.5);
-        float up1 = sat(H * 0.17 - abs(abs(sx) - H * 0.46) + 0.5) * sat(0.5 - z);
-        B = mix(B, mix(vec3(1.0), vec3(0.69, 0.72, 0.78), pow(sat(e.y / H * 0.77 + 0.23), 1.3)), up1 * ha); B = mix(B, mix(O, BLUE, white), bar * ha); a = max(a, max(up1, bar) * ha);
-    }
+    // the badge
+    vec2 e = p - mix(vec2(960.0, 124.0), vec2(960.0, 62.0), mp);
+    if (t > 0.0) emblem(e, mix(50.0, 32.0, mp), mix(O, BLUE, white), smoothstep(0.05, 0.7, t), B, a);
     // the rule under the gear, or with the map the plate under both
     float mx = abs(p.x - 960.0), c1 = info * sat(1.0 - mp * 2.0), c2 = info * sat(mp * 2.0 - 1.0);
     if (c1 > 0.0 && abs(y - 438.0) < 60.0 && mx < 400.0) {
@@ -200,6 +230,7 @@ uniform sampler2D u_num;
 const vec3 RED = vec3(1.0, 0.13, 0.10), AMB = vec3(1.0, 0.66, 0.10), WH = vec3(0.97, 0.98, 1.0), GREY = vec3(0.67, 0.71, 0.78);
 float sat(float x) { return clamp(x, 0.0, 1.0); }
 ${BRIGHT}
+${EMBLEM}
 float line(float d, float h) { return clamp(h - abs(d) + 0.5, 0.0, 1.0); }
 float sq(float x) { return x * x; }
 // a numeral of the scales: n 0..8, row 0 mph, 1 km/h, 2 thousands of revs; q from its middle, k its size
@@ -211,13 +242,9 @@ float carbon(vec2 p) {
     vec2 c = floor(p / 6.0), f = fract(p / 6.0);
     return mod(c.x + c.y, 4.0) < 1.5 ? 0.5 + 0.5 * sin(f.x * 3.1416) : 0.35 + 0.3 * sin(f.y * 3.1416);
 }
-// the H, h its half height
+// the badge, h the letter height
 void mark(vec2 e, float h, vec3 O, vec3 ink, float al, inout vec3 B, inout float a) {
-    if (abs(e.x) > h || abs(e.y) > h + 1.0 || al <= 0.0) return;
-    float sx = e.x + e.y * 0.2;
-    float bar = sat(h * 0.15 - abs(e.y + e.x * 0.166) + 0.5) * sat(h * 0.29 - abs(sx) + 0.5) * al;
-    float up = sat(h * 0.17 - abs(abs(sx) - h * 0.46) + 0.5) * sat(h - abs(e.y) + 0.5) * al;
-    B = mix(B, ink * mix(1.0, 0.72, sq(sat(e.y / h * 0.77 + 0.23))), up); B = mix(B, O, bar); a = max(a, max(up, bar));
+    emblem(e, h * 0.95, O, al, B, a);
 }
 // the shift lights, from the outside in
 void lights(float x, float y, float lt, float fl, float al, inout vec3 B, inout float a) {
