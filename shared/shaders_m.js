@@ -59,7 +59,7 @@ void main() {
         vec2 wq = vec2(x - 100.0, y - 80.0) / vec2(480.0, 520.0), dx = vec2(2.6 / 480.0, 0.0), dy = vec2(0.0, 2.6 / 520.0);
         float w0 = texture2D(u_wing, wq).r;
         float w = max(w0, max(max(texture2D(u_wing, wq + dx).r, texture2D(u_wing, wq - dx).r), max(texture2D(u_wing, wq + dy).r, texture2D(u_wing, wq - dy).r)));
-        B += (O * (w * w * 1.5 + w * 0.22) + vec3(0.008, 0.009, 0.013) * step(0.02, w)) * side;
+        B += (O * (w * w * 0.95 + w * 0.07) + vec3(0.008, 0.009, 0.013) * step(0.02, w)) * side;
         if (!R && abs(x - 340.0) < 49.0 && abs(y - 338.0) < 99.0) {
             vec4 c = texture2D(u_sprite, vec2(260.0 + x - 290.0, y - 238.0) / vec2(360.0, 240.0));
             vec3 car = c.rgb / max(c.a, 0.01); float paint = sat((car.b - car.r) * 2.5);
@@ -80,11 +80,11 @@ void main() {
         vec4 c = texture2D(u_sprite, (vec2(x, y) - vec2(40.0, 420.0)) / vec2(360.0, 240.0));
         float v = R ? u_t.y : u_t.x, q = c.g / max(v, 0.02);
         vec3 k = c.g < 0.17 ? (R ? O : vec3(1.0, 0.18, 0.14)) : (R && c.g > 0.86 ? vec3(1.0, 0.18, 0.14) : mix(O, vec3(1.0), 0.25));
-        vec3 D = mix(vec3(0.77, 0.80, 0.86), O, 0.8) * c.b * (0.22 + 0.9 * step(q, 1.0) * pow(sat(q), 1.6));
+        vec3 D = mix(vec3(0.77, 0.80, 0.86), O, 0.8) * c.b * (0.11 + 0.66 * step(q, 1.0) * pow(sat(q), 1.6));
         D = mix(D, k, c.r);
         vec2 f = R ? u_ndl.zw : u_ndl.xy, n = normalize(vec2(255.0, 474.0) - f);
         float h, d = seg(vec2(x, y), f - n * 7.0, f + n * 74.0, h), w = mix(4.0, 1.4, h);
-        D += O * exp(-max(d - w, 0.0) / 6.0) * 0.8 * smoothstep(0.0, 0.05, h);
+        D += O * exp(-max(d - w, 0.0) / 5.0) * 0.4 * smoothstep(0.0, 0.05, h);
         D = mix(D, mix(O, vec3(1.0), 0.15 + 0.6 * line(d, 0.4)), sat(w + 0.6 - d + 0.5));
         B = B * (1.0 - 0.6 * sat(c.b * 2.0)) + D * info; 
     }
@@ -107,15 +107,15 @@ void main() {
         float near = exp(-abs(s - rp) / 0.33), on = step(s, rp);
         float lit = mix((on + (1.0 - on) * 0.42) * (0.55 + 0.45 * near), 1.25, fl);
         vec3 E = mix(O, vec3(1.0, 0.12, 0.09), fl);
-        float glow = sat((X + 140.0) / 90.0) * exp(min(0.0, X) / (34.0 + 12.0 * fl)) * step(X, 0.0) * lit * ends * (0.70 + 0.45 * fl);
+        float glow = sat((X + 140.0) / 90.0) * exp(min(0.0, X) / (22.0 + 12.0 * fl)) * step(X, 0.0) * lit * ends * (0.36 + 0.45 * fl);
         float U = X / W, body = sat(X - 4.0) * sat(W - X) * ends;
         // below the needle machined metal, above it dark glass with the heat of the needle in its grid
         float low = pow(sat(1.0 - (rp - s) / 0.70), 1.5);
         float metal = (0.106 + 0.62 * low) * (0.34 + 0.66 * pow(sat(1.0 - U), 1.5) + 0.42 * exp(-pow((U - 0.80) / 0.09, 2.0))) * (1.0 + 0.03 * sin(y * 1.5708));
         vec2 g = 3.5 - abs(mod(vec2(x, y), 7.0) - 3.5);
         float heat = pow(sat(1.0 - (s - rp) / 0.26), 1.7) * (0.3 + 0.7 * sat(min(g.x, g.y) - 0.5)) * (1.05 - 0.55 * U);
-        vec3 glass = (0.051 + 0.059 * exp(-pow((U - 0.82) / 0.10, 2.0)) + 0.035 * (1.0 - U)) * vec3(0.86, 0.95, 1.25) + E * 0.85 * heat + E * (0.07 + 0.10 * pow(sat(1.0 - U), 2.0));
-        vec3 C = mix(glass, metal * mix(vec3(0.78, 0.815, 0.88), E * 1.5 + 0.12, 0.8) + E * 0.16 * low, on);
+        vec3 glass = (0.051 + 0.059 * exp(-pow((U - 0.82) / 0.10, 2.0)) + 0.035 * (1.0 - U)) * vec3(0.86, 0.95, 1.25) + E * 0.55 * heat + E * (0.03 + 0.05 * pow(sat(1.0 - U), 2.0));
+        vec3 C = mix(glass, metal * mix(vec3(0.78, 0.815, 0.88), E * 1.15 + 0.12, 0.7) + E * 0.16 * low, on);
         // the shift and red zones, the marks
         C = mix(C, s > 0.875 ? vec3(1.0, 0.165, 0.13) : vec3(1.0, 0.64, 0.08), line(X - 13.0, 3.0) * step(0.79, s));
         float k = floor(s * 16.0 + 0.5), odd = mod(k, 2.0), maj = 1.0 - min(1.0, mod(k, 4.0));
@@ -161,7 +161,7 @@ void main() {
     float mx = abs(p.x - 960.0), c1 = info * sat(1.0 - mp * 2.0), c2 = info * sat(mp * 2.0 - 1.0);
     if (c1 > 0.0 && abs(y - 438.0) < 60.0 && mx < 400.0) {
         float dd = y - 438.0;
-        B += O * 0.45 * exp(-pow(mx / 190.0, 2.0)) * (dd > 0.0 ? exp(-dd / 30.0) : exp(dd / 14.0)) * smoothstep(60.0, 30.0, abs(dd)) * c1;
+        B += O * 0.22 * exp(-pow(mx / 190.0, 2.0)) * (dd > 0.0 ? exp(-dd / 30.0) : exp(dd / 14.0)) * smoothstep(60.0, 30.0, abs(dd)) * c1;
         B = mix(B, O, line(dd, 2.0) * step(mx, 182.0) * c1);
         float k = mx + dd; B = mix(B, O, sat(6.5 - abs(dd)) * max(sat(mx - 184.0) * sat(222.0 - k), sat(k - 228.0) * sat(235.0 - k)) * c1);
     }
@@ -173,7 +173,7 @@ void main() {
         float k = max(top * step(160.0, mx), le) * c2; B = mix(B, mix(vec3(0.29, 0.32, 0.38), O, step(160.0, mx)), max(k, top * c2)); a = max(a, max(k, top * c2));
     }
     // night: the picture darker, and as much black over the map
-    float br = u_a.w; B = bright(B) * br; a = 1.0 - (1.0 - a) * mix(0.35, 1.0, br);
+    float br = u_a.w; B = mix(min(B, vec3(1.0)), bright(B), 0.25) * br; a = 1.0 - (1.0 - a) * mix(0.35, 1.0, br);
     a = max(a, max(B.r, max(B.g, B.b)));
     gl_FragColor = vec4(B / max(a, 0.001), a);
 }
