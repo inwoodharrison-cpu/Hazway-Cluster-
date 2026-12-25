@@ -498,4 +498,92 @@ const CURVE = HEAD + `uniform vec2 u_np[9];
     show(B, a);
 }
 `;
-module.exports = { hzm: HZM, hzm_neon: NEON, hzm_gt: GT, hzm_classic: CLASSIC, hzm_curve: CURVE };
+/* ---- Toolkit: a milled tray of instruments, modelled in 3D and rendered in pieces (tools/art/hazway_toolkit.py). The same uniforms, and
+ *   u_c    fuel 0..1, over the rev lights: 0 the theme's colour .. 1 red (the shift), the scales' red zone from (0..1), -
+ *   u_d    the ball (g to the right, g down), boost 0..1 of its glass, how far the front wheels are turned (radians, near edge to the right)
+ *   u_ph   how far the tyres have rolled, in pitches of tread
+ * The light is added up linear and only then taken to the screen, as the render was. ---- */
+const TOOLKIT = HEAD.replace('uniform sampler2D u_num;', 'uniform sampler2D u_tray;\nuniform sampler2D u_acc;\nuniform sampler2D u_parts;\nuniform vec4 u_d;\nuniform vec3 u_ph;')
+    .replace(/\/\/ a numeral of the scales[\s\S]*?(?=\/\/ the badge's stripe)/, '').replace(/\/\/ the shift lights, from the outside in[\s\S]*?(?=void show)/, '').replace(/void show[\s\S]*?(?=float window)/, '') + `
+float part(vec2 q) { float v = texture2D(u_parts, q / vec2(704.0, 532.0)).r; return v * v; }
+// one tyre: c its middle (px), k how the view leans there (across, up), st its steering; the light on it, or -1 beside it
+float tyre(vec2 p, vec2 c, vec2 k, float st, float inside) {
+    vec2 u = vec2(p.x - c.x, c.y - p.y) / 98.0;
+    if (abs(u.x) > 0.52 || abs(u.y) > 0.76) return -1.0;
+    float t = -sqrt(max(0.497 - u.y * u.y, 0.0)), z = u.y + k.y * t, h = 0.497 - z * z;
+    if (h < 0.0) return -1.0;
+    t = -sqrt(h); if (inside < 0.5 && t > -0.47) return -1.0;   // behind the metal
+    float sn = sin(st), cs = cos(st), y = (t + u.x * sn) / (cs - k.x * sn), q = u.x * cs + y * (k.x * cs + sn), aq = abs(q);
+    if (aq > 0.315) {                                // past the tread: the side wall, where it can be seen
+        float ed = 0.315 * sign(q), ys = (ed - u.x * cs) / (k.x * cs + sn), ts = -u.x * sn + ys * (cs - k.x * sn);
+        return inside > 0.5 && ts * ts + z * z < 0.47 ? 0.0035 : -1.0;
+    }
+    float f = fract((atan(-z, -t) - 1.05 * aq) / 0.448799 + u_ph.x);
+    float tr = part(vec2(512.5 + min(aq / 0.30, 1.0) * 62.0, 386.0 + f * 64.0)) * 1.6;
+    float dr = part(vec2(512.0, 186.0) + (p - vec2(1420.0, 205.0)) * 0.5) * 0.5;
+    float far = smoothstep(0.30, 0.06, -t);          // where the tread turns away it blurs into one tone
+    return 1.75 * dr * mix(tr, 0.62, far) * smoothstep(0.320, 0.290, aq) + 0.004;
+}
+` + MAIN + `
+    // yellow as paint and as light is warmer than the screen's own; reds keep their colour by being lit less hard
+    float ye = sat((O.r + O.g - 1.7 - 3.0 * O.b) * 6.0); vec3 L = vec3(0.0), C = O * O * O * vec3(1.0, 1.0 - 0.16 * ye, 1.0), PT = C * vec3(0.95, 1.0 - 0.20 * ye, 1.0), RL = vec3(1.0, 0.012, 0.02), Z = mix(RL, vec3(0.85, 0.93, 1.0), step(0.55, C.r) * step(C.g + C.b, 0.25));
+    vec2 q = (p - vec2(108.0, 88.0)) / vec2(1704.0, 552.0);
+    float wake = smoothstep(0.0, 0.7, t);
+    if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) {
+        float n = texture2D(u_tray, q).r, c = texture2D(u_acc, q).r; n = n * n * 1.5; c = c * c * 2.0;
+        vec3 M = PT;
+        if (p.y < 214.0 && p.x > 255.0 && p.x < 1665.0 && p.y > 122.0) {
+            // the rev lights, thirty-two of 250 rpm each; the last four in red
+            float k = (p.x - 324.08) / 41.027, i = clamp(floor(k + 0.5), 0.0, 31.0), on = sat(rp * 32.0 - i);
+            float fr = step(0.01, fl); M = mix(i > 27.5 ? Z : C, RL, fr); float w = mix(0.42, 0.92, smoothstep(0.2, 0.7, dot(M, vec3(0.21, 0.72, 0.07))));
+            if (p.y < 203.0) L += M * part(p - (p.x < 960.0 ? vec2(260.0, 118.0) : vec2(958.0, 26.0))) * 8.0 * max(on, fl) * w; M = mix(i > 27.5 ? Z : PT, RL, fr);
+        }
+        L += M * c;
+        if (p.x < 500.0) {
+            // the dish: two rings, and the ball with its shade
+            vec2 a1 = (p - vec2(345.5, 393.9)) / vec2(41.1, 40.7), a2 = (p - vec2(342.5, 395.6)) / vec2(83.6, 82.8);
+            float rg = max(line((length(a1) - 1.0) * 41.0, 0.9), line((length(a2) - 1.0) * 83.0, 0.9));
+            L += PT * rg * (0.42 + 0.8 * n); n *= 1.0 - 0.8 * rg;
+            vec2 b = p - vec2(341.0 + 83.3 * u_d.x, 397.0 + 86.5 * u_d.y); float r = length(b);
+            if (r < 78.0) {
+                float v = texture2D(u_parts, (b + vec2(431.0, 314.0)) / vec2(704.0, 532.0)).r, in_ = sat(26.5 - r);
+                n = mix(n * v * 2.0, v * v * 1.5, in_); L *= 1.0 - in_;
+                if (r > 25.5 && r < 27.5) n = min(n, 0.05);
+            }
+        } else if (p.x > 514.0 && p.x < 627.0 && p.y > 220.0 && p.y < 558.0) {
+            // boost: the colour up to the plunger, the plunger, above it its rod
+            float lv = 511.5 - 228.5 * max(u_d.z, 0.35 * sweep); vec2 g = p - vec2(513.0, 34.0);
+            if (p.y > lv) { n = part(g) * 1.5; L = C * part(g + vec2(117.0, 0.0)) * 2.0; }
+            float yy = p.y - lv + 397.3;
+            if (yy > 360.0 && p.y < lv && abs(p.x - 573.0) < 38.0) n = part(vec2(351.0 + p.x - 513.0, 186.0 + yy - 358.0)) * 1.5;
+        } else if (p.x > 1280.0 && p.x < 1392.0 && p.y > 220.0 && p.y < 512.0) {
+            float lv = 511.5 - 228.5 * u_c.x * live; vec3 petrol = u_c.x < 0.12 ? vec3(1.0, 0.03, 0.02) : vec3(1.0, 0.40, 0.030);
+            float v = part(p - vec2(1044.0, 34.0)) * 1.5 * step(272.0, p.y);
+            float e = (p.x - 1335.0) / 34.0, top = lv + 4.0 * sqrt(max(1.0 - e * e, 0.0));
+            if (p.y > lv - 1.0) L += petrol * v * (1.0 + 0.6 * step(p.y, top) * step(abs(e), 1.0));
+        } else if (p.x > 1425.0) {
+            if (p.y < 224.0) { float d7 = step(p.x, 1470.0) + step(1600.0, p.x) * step(p.x, 1634.0); if (d7 > 0.0 && p.y > 202.0) { float ink = smoothstep(0.22, 0.6, n); L += Z * ink; n *= 1.0 - ink; } }
+            // the tyres, in wells darkened by them
+            vec2 w = vec2(p.x > 1600.0 ? 1.0 : 0.0, p.y > 390.0 ? 1.0 : 0.0), m = vec2(mix(1481.7, 1712.4, w.x), mix(302.0, 480.1, w.y)); m.x += w.y * mix(-3.4, -5.0, w.x) + 1.8;
+            vec2 e = abs(p - vec2(mix(1493.0, 1727.5, w.x) - w.y * mix(6.0, 9.5, w.x), mix(306.0, 487.0, w.y))) - vec2(46.5, 78.5); float o = max(e.x, e.y); n *= mix(0.12, 1.0, sat(o / 5.0 + 0.6));
+            float v = tyre(p, m, vec2(mix(0.195, 0.281, w.x), mix(-0.105, -0.172, w.y)), w.y > 0.5 ? 0.0 : u_d.w, step(o, 0.0));
+            if (v >= 0.0) { n = v; L = vec3(0.0); }
+        }
+        L += vec3(0.985, 0.998, 1.03) * n;
+    }
+    // the map in the tray's middle: the opening's milled edge, and a bar along its foot for the speed and gear
+    if (mp > 0.0) {
+        vec2 h = abs(p - vec2(965.0, 429.0)) - vec2(463.0, 195.0); float d = max(max(h.x, h.y), (h.x + h.y + 22.0) * 0.7071);
+        float in_ = sat(0.5 - d) * mp, bar = sat(p.y - 556.0) * sat(290.0 - abs(p.x - 965.0) + (p.y - 624.0) * 0.6);
+        L = mix(L, vec3(0.004), in_); L += vec3(0.75) * line(d + 1.0, 1.4) * mp * (p.y < 429.0 ? 0.5 : 1.0);
+        a = 1.0 - in_ * (1.0 - bar * 0.92) * window(p) * sat(-d - 2.0);
+        L = mix(L, C * 0.9, line(p.y - 556.0, 1.2) * sat(250.0 - abs(p.x - 965.0)) * mp);
+    }
+    // to the screen: straight to 0.7, then rolling off; very bright light goes towards white
+    L *= wake * u_a.w; float pk = max(L.r, max(L.g, L.b)); L += (pk - L) * clamp((pk - 2.2) / 14.0, 0.0, 0.75);
+    L = mix(L, 0.7 + 0.3 * (1.0 - exp(-(L - 0.7) / 0.45)), step(0.7, L)); B = pow(max(L, 0.0), vec3(0.4545));
+    vec2 e = p - vec2(960.0, 58.0); emblem(e, O, hi, B, a);
+    a = max(a, 0.0); gl_FragColor = vec4(min(B, 1.0), a);
+}
+`;
+module.exports = { hzm: HZM, hzm_neon: NEON, hzm_gt: GT, hzm_classic: CLASSIC, hzm_curve: CURVE, hzm_toolkit: TOOLKIT };

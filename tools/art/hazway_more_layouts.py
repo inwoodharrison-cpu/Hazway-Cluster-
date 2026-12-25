@@ -13,7 +13,7 @@ def foot(mode=True):
     return W
 def song(x, w, y1, y2, al='center', when='centre', **k): return [T('np_title', x, y1, w, '{{mediaTitle}}', 'm9_lab', 'fg', al, 'music', 1, ellipsis=True, when=when, **k), T('np_artist', x, y2, w, '{{mediaLine}}', 'm9_small', 'dim', al, 'music', 1, ellipsis=True, when=when, **k)]
 def save(n, title, about, W):
-    W = W + badge(*{'neon': (960, 300, 960, 64), 'gt': (960, 624, 352, 560), 'classic': (652, 428, 268, 426), 'curve': (960, 160, 960, 76)}[n])
+    W = W + badge(*{'neon': (960, 300, 960, 64), 'gt': (960, 624, 352, 560), 'classic': (652, 428, 268, 426), 'curve': (960, 160, 960, 76), 'toolkit': (960, 58, 960, 58)}[n])
     json.dump({'schemaVersion': 2, 'name': 'Hazway ' + title, 'theme': 'hazway_' + n, 'mapLive': True, '_about': about + ' Made by tools/art/hazway_more_layouts.py.', 'widgets': W}, open(os.path.join(HUD, 'layouts', 'hazway_%s.json' % n), 'w'), indent=1, ensure_ascii=False); print(n, len(W))
 DIM = dict(tint=.72, tintTo=.25)
 save('neon', 'Neon', 'One glowing outline round each side, everything in one colour.', [art('neon'),
@@ -41,7 +41,19 @@ save('curve', 'Curve', 'Two long blades of light at the edges and a road at nigh
     D('speed', 452, 300, 320, '{{speed}}', 'm9_big', when='info'), D('gear', 1468, 300, 320, '{{stageD}}{{gearnum}}', 'm9_big', hot=True, when='info'), T('unit', 392, 404, 120, '{{u:speedLc}}', 'm9_foot', 'dim', 'center', 'l', when='info'), T('mode', 1348, 404, 240, '{{modeName}}', 'm9_foot', 'dim', 'center', 'r', when='info'),
     T('fl', 340, 488, 70, 'Fuel', 'm9_lab', 'dim', 'left', 'fu', 1, when='info'), T('fv', 420, 488, 144, '{{range}} {{u:distLc}}', 'm9_lab', 'fg', 'right', 'fu', 1, when='info'), T('ol', 1356, 488, 70, 'Oil', 'm9_lab', 'dim', 'left', 'oi', 1, when='info'), T('ov', 1436, 488, 144, '{{oil}} {{u:temp}}', 'm9_lab', 'fg', 'right', 'oi', 1, when='info'),
     ] + song(720, 480, 246, 278) + [w for w in foot(False) if w['id'] != 'strip_range'])
-for n in ('classic',):
+mid = lambda f: meta(f)['cellHeight'] - meta(f)['baseline']
+def M(id, cx, cy, w, text, font, *a, **k):      # a text by the middle of its small letters or figures
+    h = {'m9_foot': 11, 'm9_lab': 10, 'm9_small': 9, 'tk_num': 6, 'tk_run': 10}[font]; return T(id, round(cx - w / 2), round(cy + h), w, text, font, *a, **k)
+W = [art('toolkit'), D('speed', 886, 391, 380, '{{speed}}', 'tk_speed', when='centre', shade=None), D('gear', 1156, 397, 96, '{{gearnum}}', 'tk_gear', hot=True, tint=1, when='centre', shade=None),
+     M('unit', 886, 497, 120, '{{u:speedLc}}', 'm9_lab', 'dim', 'center', 'mid', when='centre'), M('gear_l', 1156, 497, 80, 'Gear', 'm9_lab', 'dim', 'center', 'mid', when='centre'),
+     M('run_l', 845, 590, 170, '{{runLabelLc}}', 'm9_lab', 'dim', 'center', 'run', 1, when='centre'), M('run', 1076, 592, 150, '{{run}} s', 'tk_run', 'fg', 'center', 'run', 1, when='centre'),
+     M('boost_l', 573, 606, 130, 'Boost {{u:boostLc}}', 'm9_small', 'fg', 'center', 'bl', 1, when='centre'), M('boost_t', 663, 280, 44, '{{boostTop}}', 'tk_num', 'fg', 'center', 'bl', 1, when='centre'),
+     M('tyre_l', 1602, 606, 130, 'Tyres {{u:pressure}}', 'm9_small', 'fg', 'center', 'tyres', 2, when='info'),
+     D('p_speed', 900, 592, 200, '{{speed}}', 'm9_pgear', when='plate', shade=None), M('p_unit', 1030, 598, 70, '{{u:speedLc}}', 'm9_lab', 'dim', 'left', 'plate', when='plate'), D('p_gear', 1136, 592, 70, '{{gearnum}}', 'm9_pgear', hot=True, tint=1, when='plate', shade=None)]
+for c, x, y in (('FL', 1567, 349), ('FR', 1650, 349), ('RL', 1564, 448), ('RR', 1648, 448)): W.append(M('p' + c, x, y, 48, '{{tyreP:%s}}' % c, 'tk_num', 'fg', 'center', 'tyres', 2, when='info'))
+W[0].update(hole=[502, 234, 926, 390], reads='fuel boost')
+save('toolkit', 'Toolkit', 'A milled tray of instruments in 3D: rev lights, a ball for the g, boost and fuel in glass, turning tyres and the 0-60 clock.', W + foot())
+for n in ('classic', 'toolkit'):
     p = os.path.join(HUD, 'layouts', 'hazway_%s.json' % n); d = json.load(open(p))
     for w in d['widgets']:
         if w.get('shade', 1) is None: w.pop('shade')

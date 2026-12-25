@@ -36,7 +36,7 @@ Two rev brackets after BMW's M view, with the Hazway H in the middle. Pick it on
 - **Cabin lights:** with Hazway Ambient on, they change to the colour you pick on the dash, by themselves. Picking a look in Hazway Ambient takes over until your next pick on the dash (its setting *Match the dash* turns this off).
 - Tyre pressures and temperatures, oil, fuel, now playing, clock, range, outside temperature.
 
-### Neon, GT, Classic and Curve
+### Neon, GT, Classic, Curve and Toolkit
 
 Drawn live by the display like Hazway M, each in the same eight colours (buttons beside the design), with a start-up sweep, shift lights, the phone map, full brightness day and night and cabin lights that match. A tap on one picks it for every drive mode.
 
@@ -56,6 +56,10 @@ Drawn live by the display like Hazway M, each in the same eight colours (buttons
 
 **Curve** - two long blades of light at the edges and a road at night that moves with your speed.
 
+<p align="center"><img src="docs/images/hazway-toolkit.png" width="900" alt="Hazway Toolkit"></p>
+
+**Toolkit** - a milled metal tray of instruments, modelled in 3D: thirty-two rev lights, a steel ball that rolls with the g, boost and fuel in glass, tyres that roll with your speed and steer in corners, their pressures, and a 0-60 clock. The front wheels are turned by the cornering force (the car sends the app no steering angle), so they don't move when parked. With the map on, it opens in the middle of the tray. Not yet tried on a car (3.5.0).
+
 #### All eight colours
 
 <p align="center"><img src="docs/images/hazway-theme-page.png" width="900" alt="The Themes page: tap a design, then a colour"></p>
@@ -69,6 +73,8 @@ Drawn live by the display like Hazway M, each in the same eight colours (buttons
 <p align="center"><img src="docs/images/hazway-classic-colours.jpg" width="900" alt="Hazway Classic in eight colours"></p>
 
 <p align="center"><img src="docs/images/hazway-curve-colours.jpg" width="900" alt="Hazway Curve in eight colours"></p>
+
+<p align="center"><img src="docs/images/hazway-toolkit-colours.jpg" width="900" alt="Hazway Toolkit in eight colours"></p>
 
 Ideas for the layouts came from other people's MIT-licensed cluster themes: supercrossed/artura-cluster (GT), markoni1408/mgu-e39-m5-cluster (Classic) and alexarghir98/AAR (Curve). They are drawn anew; none of their code or pictures is used. The brackets' shape follows the measurements published by [markwwd/BMW-Apps](https://github.com/markwwd/BMW-Apps) (MIT). No BMW artwork or font is used.
 

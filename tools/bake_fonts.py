@@ -144,8 +144,13 @@ HAZWAY_FONTS = CLUSTER_FONTS + [
     ('m9_lcdw', 'BarlowCondensed-Bold.ttf', 31, ASCII + '°'),
     ('m9_lcdg', 'BarlowCondensed-Bold.ttf', 58, DIGITS + 'PRNDSM-'),
     ('m9_end', 'Michroma-Regular.ttf', 18, DIGITS + 'EF', 1),
+    # Toolkit: the speed and gear in its window, the 0-60 clock, the tyres' pressures
+    ('tk_speed', 'Michroma-Regular.ttf', 124, DIGITS + '-', 5),
+    ('tk_gear', 'Michroma-Regular.ttf', 86, DIGITS + 'PRN-', 3),
+    ('tk_run', 'Michroma-Regular.ttf', 23, DIGITS + '.- s', 1),
+    ('tk_num', 'Michroma-Regular.ttf', 15, DIGITS + '.-', 1),
 ]
-PROP = {'m9_big', 'm9_gear', 'm9_speed', 'm9_pgear', 'm9_pspeed'}
+PROP = {'tk_speed', 'tk_gear', 'm9_big', 'm9_gear', 'm9_speed', 'm9_pgear', 'm9_pspeed'}
 TRACK = {'h_logo': 30, 'h_mode': 4}   # px added to every advance: the wordmark's and the drive mode's letter-spacing
 FONTS = {'idrive_hud_widgets': HUD_FONTS, 'cluster_themes': CLUSTER_FONTS, 'hazway_cluster': HAZWAY_FONTS}
 PAD = 2

@@ -38,9 +38,9 @@ mgu.run({
         if (!hud) return;
         new Page(ctx, hud, {
             title: ctx.spec.title, what: 'cluster',
-            look: { name: 'Themes', style: 'hero', tags: { hazway: 'original · Portimao Blue', hazway_track: 'track data', hazway_m: 'M view · eight colours', hazway_neon: 'one glowing outline', hazway_gt: 'big rev ring', hazway_classic: 'round dials', hazway_curve: 'blades and road' } },
+            look: { name: 'Themes', style: 'hero', tags: { hazway: 'original · Portimao Blue', hazway_track: 'track data', hazway_m: 'M view · eight colours', hazway_neon: 'one glowing outline', hazway_gt: 'big rev ring', hazway_classic: 'round dials', hazway_curve: 'blades and road', hazway_toolkit: '3D tray' } },
             tabs: ['look', 'map', 'alerts', 'settings'],
-            settings: ['mColour', 'nColour', 'gColour', 'cColour', 'vColour', 'mModes', 'mComfort', 'units', 'tempUnits', 'pressureUnits', 'powerUnits', 'clock', 'timeZone', 'tankLitres', 'redline', 'shiftBefore', 'coldGuard', 'showBoost', 'cameraNotch', 'keepStrip', 'autoStart', 'holiday', 'demo'],
+            settings: ['mColour', 'nColour', 'gColour', 'cColour', 'vColour', 'kColour', 'mModes', 'mComfort', 'units', 'tempUnits', 'pressureUnits', 'powerUnits', 'clock', 'timeZone', 'tankLitres', 'redline', 'shiftBefore', 'coldGuard', 'showBoost', 'cameraNotch', 'keepStrip', 'autoStart', 'holiday', 'demo'],
             // the drive mode check's candidates this app's app.json listens to (issue #8; shared/hud.js modeDiagLines)
             modeCheck: ['HMI', 'MDrive', 'Engine', 'Sport2'],
         }).start();

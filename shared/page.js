@@ -41,7 +41,7 @@ const PHEV_MODES = [['inHybrid', 'Hybrid'], ['inElectric', 'Electric']];
 const PHEV_KEY = { hybrid: 'inHybrid', electric: 'inElectric' };
 const MODE_KEY = { comfort: 'inComfort', sport: 'inSport', eco: 'inEco' };
 // the drawn designs: each one's colour setting, and the colours as the cluster shows them
-const DRAWN = { hazway_m: 'mColour', hazway_neon: 'nColour', hazway_gt: 'gColour', hazway_classic: 'cColour', hazway_curve: 'vColour' };
+const DRAWN = { hazway_m: 'mColour', hazway_neon: 'nColour', hazway_gt: 'gColour', hazway_classic: 'cColour', hazway_curve: 'vColour', hazway_toolkit: 'kColour' };
 const SWATCH = { blue: [34, 116, 255], red: [255, 36, 30], yellow: [255, 204, 0], green: [14, 200, 106], orange: [255, 108, 12], purple: [146, 80, 255], ice: [90, 212, 255], white: [242, 245, 250] };
 const TAB = {
     look: { icon: 'screen' },

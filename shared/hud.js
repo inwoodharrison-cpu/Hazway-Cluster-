@@ -118,7 +118,7 @@
  *             one short message and is looked at every tick. For the speed and gear, which as text sent up to 280 KB of
  *             pixels a change through the shared upload budget. Falls back to text if the service refuses the asset.
  *   hzm       effect layer (shaders_m.js): Hazway M, the whole design over small pictures sent once (hud/art/<design>.json,
- *             made by tools/art). "design": neon | gt | classic | curve (none: M). It follows the drive mode, the colour setting ("mColour", "mModes"), the night
+ *             made by tools/art). "design": neon | gt | classic | curve | toolkit (none: M). It follows the drive mode, the colour setting ("mColour", "mModes"), the night
  *             ("mNight") and the map live: the display itself plays every change (_glide), nothing is built again.
  *             Refused pictures: the plain Hazway layout is shown instead. A text or digits with "when": "info" | "side" |
  *             "centre" | "plate" is empty while that part of the design is away (_mShows).
@@ -250,7 +250,7 @@
  * Units follow the "units" setting: us = mph, °F, psi; metric = km/h, °C, bar.
  * {{intake}} (intake air, from the engine unit: app.json config.dme.intake) {{boostPeak}} (the highest boost since the last
  * 0-60 run started) {{avgSpeed}} (average moving speed this drive, from its first minute) {{run}} (the 0-60 clock running, else the last time, s) {{runBest}} {{runState}} (READY / GO / DONE)
- * {{runLabel}} (0-60 MPH, 0-100 KM/H): runs.js. {{warm}}: WARMING UP while the oil is under 80 C, then ENGINE WARM.
+ * {{runLabel}} (0-60 MPH, 0-100 KM/H; {{runLabelLc}} in small letters): runs.js. {{warm}}: WARMING UP while the oil is under 80 C, then ENGINE WARM.
  * {{badge}}: the model picked on the Badge tab (badges.js), "BMW X3 M40i" with the lettering on, '' for none.
  * Warnings: a text showing oil, coolant or boost (a {{oil}} / {{coolant}} / {{boost}} token, or a readout slot with that
  * sensor) flashes in the shift red while the value is over "warnOil" / "warnCoolant" (C) / "warnBoost" (bar); 0 = off.
@@ -335,7 +335,7 @@ const TYRE_CORNERS = ['FL', 'FR', 'RL', 'RR'];
 // the HUD's place (the page's Position tab): settings that move / scale the layers already there, no rebuild
 const PLACE_KEYS = ['hudX', 'hudY', 'hudScale'];
 // settings that only change what a text shows (the next tick paints it), no rebuild
-const LIVE_KEYS = ['mColour', 'nColour', 'gColour', 'cColour', 'vColour', 'mModes', 'mComfort', 'mNight', 'lyricsCluster', 'warnOil', 'warnCoolant', 'warnBoost', 'badge', 'badgeBMW', 'gFlipLat', 'gFlipLong', 'gRange', 'gTrail'];
+const LIVE_KEYS = ['mColour', 'nColour', 'gColour', 'cColour', 'vColour', 'kColour', 'mModes', 'mComfort', 'mNight', 'lyricsCluster', 'warnOil', 'warnCoolant', 'warnBoost', 'badge', 'badgeBMW', 'gFlipLat', 'gFlipLong', 'gRange', 'gTrail'];
 // g (after cauliflowermossgrape's G-Force, MIT, idea only): a sample over G_BAD is a bad reading, not a corner;
 // the rest are averaged over G_AVG_MS so kerbs and potholes don't throw the dot about
 const G_BAD = 3;
@@ -412,14 +412,15 @@ function clockOf(sec) { const t = Math.max(0, Math.floor(sec)); return Math.floo
 const ROAD_DASH_M = 12;            // the Sport road: metres per dash and gap (shaders.js sdash u_road)
 const LOOK_DIR = '/tmp/hazway-cluster';
 const ART_BAND = 200 * 1024, ART_GAP_MS = 110;
-const ART_LAYOUTS = ['hazway_m', 'hazway_neon', 'hazway_gt', 'hazway_classic', 'hazway_curve'];
-const ART_COLOUR = { hazway_m: 'mColour', hazway_neon: 'nColour', hazway_gt: 'gColour', hazway_classic: 'cColour', hazway_curve: 'vColour' };   // each one's colour setting
+const ART_LAYOUTS = ['hazway_m', 'hazway_neon', 'hazway_gt', 'hazway_classic', 'hazway_curve', 'hazway_toolkit'];
+const ART_COLOUR = { hazway_m: 'mColour', hazway_neon: 'nColour', hazway_gt: 'gColour', hazway_classic: 'cColour', hazway_curve: 'vColour', hazway_toolkit: 'kColour' };   // each one's colour setting
 const LOOK_KEYS = Object.keys(ART_COLOUR).map((k) => ART_COLOUR[k]).concat(['hudLayout', 'inComfort', 'inSport', 'inEco']);
 const isArt = (n) => ART_LAYOUTS.indexOf(n) >= 0;
 // Hazway M: the outline's colours (setting "mColour"), and how long each glide takes (ms)
 const M_COLOURS = { white: [242, 245, 250], blue: [34, 116, 255], red: [255, 36, 30], yellow: [255, 204, 0], green: [14, 200, 106], orange: [255, 108, 12], purple: [146, 80, 255], ice: [90, 212, 255] };
 const M_VIVID = { white: [240, 248, 255], blue: [0, 162, 255], red: [255, 28, 52], yellow: [255, 238, 0], green: [40, 255, 60], orange: [255, 134, 0], purple: [196, 72, 255], ice: [40, 244, 255] };   // neon, on every drawn design
 const M_INTRO_MS = 3500, M_FX_MS = 1000, M_COL_MS = 450, M_DIM_MS = 1200;
+const KIT_BOOST = 20 / 14.5038, KIT_MS = 130;   // Hazway Toolkit: its boost glass (20 psi, bar), a glide between two readings
 const ART_SAFE = 'hazway';         // the layout shown in place of an art design whose picture the service refuses
 const CUE_TYPES = { hzdash: true, hzm: true, lights: true, shiftbar: true, revbar: true, revarc: true, ribbon: true, mtach: true };
 // the shift-light test (page.js Alerts): rpm climbs from TEST_FROM to just past the shift point, then holds
@@ -1321,13 +1322,14 @@ class HudApp {
             const rows = Math.max(1, Math.floor(ART_BAND / a.row));
             for (let y = 0; y < a.h; y += rows) jobs.push({ a, y, h: Math.min(rows, a.h - y) });
         });
+        const gap = jobs.length > 6 ? ART_GAP_MS * 1.6 : ART_GAP_MS;      // a big set (Toolkit's 1.5 MB): slower, 1.1 MB a second
         const next = () => {
             if (list.run !== run) return;            // sent anew since (a reconnect)
             const j = jobs.shift();
             if (!j) { list.forEach((a) => { a.px = null; }); return; }
             // (false: dropped meanwhile, the driver picked another design)
             if (!j.a.c.pixels(j.a.ref, [{ x: 0, y: j.y, w: j.a.w, h: j.h }], j.a.px.slice(j.y * j.a.row, (j.y + j.h) * j.a.row))) return;
-            setTimeout(() => this._guard('art pictures', next), ART_GAP_MS);
+            setTimeout(() => this._guard('art pictures', next), gap);
         };
         setTimeout(() => this._guard('art pictures', next), ART_GAP_MS);
     }
@@ -1383,6 +1385,35 @@ class HudApp {
             n.timer = setTimeout(() => this._guard('glide', () => { if (n.anim) x.c.stop(x.ref, n.anim); n.anim = 0; }), ms + 400);
         }
         x.c.uniform(x.ref, name, to);
+    }
+
+    /**
+     * Hazway Toolkit's moving parts, played by the display between two messages: the ball (it runs the way it is thrown, so
+     * against the G-meter's dot), the boost plunger and the front wheels ten times a second, and only on a change; the
+     * tyres' roll as one long steady run that is only renewed when the speed changed or it is about to end. The car sends
+     * us no steering angle, so the wheels are turned by the sideways g, more at low speed, as the real ones are.
+     */
+    _toolkit(x, now, fuel, kmh) {
+        this._uni(x, 'u_c', [fuel, 0, 0, 0]);
+        const k = x.kit || (x.kit = { at: 0, d: '', ph: 0, rate: 0, t: now, end: 0 }), S = this._gSigns(null);
+        if (now - k.at >= 100) {
+            k.at = now;
+            const lim = (v) => Math.max(-1.15, Math.min(1.15, v)), g = (v) => (isNum(v) ? v : 0), r2 = (v) => Math.round(v * 200) / 200;
+            let gx = lim(-S[0] * g(this._raw('gLat'))), gy = lim(-S[1] * g(this._raw('gLong')));
+            const r = Math.sqrt(gx * gx + gy * gy); if (r > 1.15) { gx *= 1.15 / r; gy *= 1.15 / r; }
+            const ms = kmh / 3.6, st = ms < 0.8 ? 0 : Math.max(-0.22, Math.min(0.22, gx * (0.30 + 12 / (ms * ms + 12))));
+            const d = [r2(gx), r2(gy), r2(Math.min(1, Math.max(0, g(this._raw('boost')) / KIT_BOOST))), r2(st)], key = d.join();
+            if (key !== k.d) { k.d = key; this._glide(x, 'u_d', d, KIT_MS, true); }
+        }
+        // pitches of tread a second: as the road would turn them at a crawl, then held where the eye can still follow
+        const rate = kmh < 1 ? 0 : Math.round(9 * (1 - Math.exp(-kmh / 32)) * 10) / 10 + 0.4;
+        if (Math.abs(rate - k.rate) > 0.25 || (rate === 0) !== (k.rate === 0) || (rate && now > k.end - 400)) {
+            k.ph += k.rate * (Math.min(now, k.end) - k.t) / 1000;
+            const n = Math.floor(k.ph), run = rate ? 4000 : 0;
+            k.ph -= n; k.rate = rate; k.t = now; k.end = now + run;
+            const old = x.g.u_ph; if (old) { clearTimeout(old.timer); old.from = [k.ph, 0, 0]; old.to = [k.ph, 0, 0]; old.ms = 0; }
+            this._glide(x, 'u_ph', [k.ph + rate * run / 1000, 0, 0], run, true, [k.ph, 0, 0]);
+        }
     }
 
     /** What Hazway M should look like now: colour, Sport Plus or not, brightness, the setup bars' levels. */
@@ -2065,6 +2096,8 @@ class HudApp {
             case 'run': { const v = this.runs.shown(Date.now()); return isNum(v) ? v.toFixed(this.runs.state === 'run' ? 1 : 2) : '0.00'; }
             case 'runBest': { const v = this.runs.best[us ? 'us' : 'metric']; return v > 0 ? v.toFixed(2) : '-.--'; }
             case 'runState': return this.runs.word();
+            case 'runLabelLc': return us ? '0-60 mph' : '0-100 km/h';
+            case 'boostTop': return usP ? '20' : '1.4';     // the top of Hazway Toolkit's boost glass
             case 'runLabel': return us ? '0-60 MPH' : '0-100 KM/H';
             case 'warm': { const o = this._raw('oil'); return isNum(o) ? (o < 80 ? 'WARMING UP' : 'ENGINE WARM') : ''; }
             case 'badge': return badges.text(this.setting('badge'), this.setting('badgeBMW') === true);
@@ -3352,7 +3385,8 @@ class HudApp {
                 } else if (w.design === 'curve') {
                     x.road = ((x.road || 0) - kmh / 3.6 * dt / 1000 / 14 + 4) % 1;
                     this._uni(x, 'u_c', [0, 0, this.setting('mapUp') === true ? 0 : q(x.road, 256), us ? 0 : 1]);
-                } else this._uni(x, 'u_c', [0, 0, 0, us ? 0 : 1]);
+                } else if (w.design === 'toolkit') this._toolkit(x, now, fuel, kmh);
+                else this._uni(x, 'u_c', [0, 0, 0, us ? 0 : 1]);
             }
             const s = x.st;
             if (st.col.join() !== s.want.col.join()) this._glide(x, 'u_col', st.col.map((v) => v / 255), M_COL_MS, false, s.want.col.map((v) => v / 255));
