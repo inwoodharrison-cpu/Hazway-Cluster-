@@ -1,26 +1,94 @@
 {
   "schema": 1,
-  "apps": {
-    "path": "apps/*",
-    "manifest": "app.json",
-    "mguHmi": [
-      "ID7"
-    ],
-    "build": {
-      "python": "kit/tools/build.py",
-      "args": [
-        "{id}"
-      ],
-      "sdk": "oap-sdk",
-      "output": "dist/{id}@{version}.tgz",
-      "shared": [
-        "kit",
-        "shared",
-        "LICENSE"
-      ]
-    }
-  },
   "components": [
+    {
+      "id": "hazway_cluster",
+      "kind": "app",
+      "path": "apps/hazway_cluster",
+      "manifest": "app.json",
+      "mguHmi": [
+        "ID7"
+      ],
+      "build": {
+        "python": "kit/tools/build.py",
+        "args": [
+          "{id}"
+        ],
+        "sdk": "oap-sdk",
+        "output": "dist/{id}@{version}.tgz",
+        "shared": [
+          "kit",
+          "shared",
+          "LICENSE"
+        ]
+      }
+    },
+    {
+      "id": "hazway_ambient",
+      "kind": "app",
+      "path": "apps/hazway_ambient",
+      "manifest": "app.json",
+      "mguHmi": [
+        "ID7"
+      ],
+      "build": {
+        "python": "kit/tools/build.py",
+        "args": [
+          "{id}"
+        ],
+        "sdk": "oap-sdk",
+        "output": "dist/{id}@{version}.tgz",
+        "shared": [
+          "kit",
+          "shared",
+          "LICENSE"
+        ]
+      }
+    },
+    {
+      "id": "hazway_music",
+      "kind": "app",
+      "path": "apps/hazway_music",
+      "manifest": "app.json",
+      "mguHmi": [
+        "ID7"
+      ],
+      "build": {
+        "python": "kit/tools/build.py",
+        "args": [
+          "{id}"
+        ],
+        "sdk": "oap-sdk",
+        "output": "dist/{id}@{version}.tgz",
+        "shared": [
+          "kit",
+          "shared",
+          "LICENSE"
+        ]
+      }
+    },
+    {
+      "id": "hazway_arcade",
+      "kind": "app",
+      "path": "apps/hazway_arcade",
+      "manifest": "app.json",
+      "mguHmi": [
+        "ID7"
+      ],
+      "build": {
+        "python": "kit/tools/build.py",
+        "args": [
+          "{id}"
+        ],
+        "sdk": "oap-sdk",
+        "output": "dist/{id}@{version}.tgz",
+        "shared": [
+          "kit",
+          "shared",
+          "LICENSE"
+        ]
+      }
+    },
     {
       "id": "jap_ridetube",
       "kind": "app",
